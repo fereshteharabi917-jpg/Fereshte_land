@@ -50,9 +50,10 @@ async function submitOrder(channel,url){
  try{
   const client=window.supabase.createClient(window.SUPABASE_URL,window.SUPABASE_PUBLISHABLE_KEY);
   const items=cart.map(p=>({product_id:p.id,name:String(p.name||''),color:String(p.color||''),qty:Number(p.qty)||1,price:Number(p.price)||0,line_total:(Number(p.price)||0)*(Number(p.qty)||1)}));
-  const {data,error}=await client.from('orders').insert({customer_name:customerName,phone:phone,items:items,total:total,status:'new',channel:channel}).select('id').single();
+  const orderId=crypto.randomUUID();
+  const {error}=await client.from('orders').insert({id:orderId,customer_name:customerName,phone:phone,items:items,total:total,status:'new',channel:channel});
   if(error)throw error;
-  const code=String(data.id).slice(0,8);
+  const code=orderId.slice(0,8);
   const lines=items.map((p,i)=>(i+1)+') '+p.name+(p.color?' | رنگ: '+p.color:'')+' | تعداد: '+p.qty+' | '+fmt(p.line_total)).join('\n');
   const message='سلام فرشته‌لند، سفارش من با کد '+code+' ثبت شد.\nنام: '+customerName+'\nشماره تماس: '+phone+'\n\n'+lines+'\n\nجمع کل کالاها: '+fmt(total)+'\nلطفاً موجودی و هزینه ارسال را تأیید کنید.';
   showMessage(message);
