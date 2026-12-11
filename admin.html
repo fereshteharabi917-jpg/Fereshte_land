@@ -27,6 +27,12 @@
 <p class="hint">با همان حسابی وارد شو که در بخش Authentication در Supabase ساخته‌ای.</p>
 </section>
 <section id="app" class="hidden">
+<section id="siteVisitsCard" class="card">
+<div class="actions" style="justify-content:space-between"><h2>بازدید کل سایت</h2><button id="refreshSiteVisits" type="button" class="light">به‌روزرسانی</button></div>
+<div id="siteVisitCount" style="font-size:2rem;font-weight:900;color:var(--dark)">در حال دریافت…</div>
+<div class="hint">مجموع دفعات بازدید از صفحات فروشگاه از زمان فعال‌سازی شمارنده.</div>
+</section>
+
 <section class="card">
 <div class="actions" style="justify-content:space-between"><h2 id="formTitle">افزودن محصول جدید</h2><button id="resetForm" type="button" class="light">پاک‌کردن فرم</button></div>
 <form id="productForm">
@@ -76,6 +82,13 @@
 const $=id=>document.getElementById(id);
 const statusBox=$('status');
 let client=null,categories=[],products=[],allOrders=[],orderHistory={};
+async function loadSiteVisits(){
+  const target=$('siteVisitCount');
+  target.textContent='در حال دریافت…';
+  const {data,error}=await client.rpc('get_site_visit_count');
+  if(error){target.textContent='دریافت آمار ناموفق بود';throw error;}
+  target.textContent=new Intl.NumberFormat('fa-IR').format(Number(data)||0)+' بازدید';
+}
 function parseProductColors(value){return [...new Set(String(value||'').split(/[,،؛;]/).map(x=>x.trim()).filter(Boolean))];}
 function readColorStockInputs(){const result={};document.querySelectorAll('[data-color-stock]').forEach(input=>{result[input.dataset.colorStock]=input.value;});return result;}
 function renderColorStockFields(colors,values={}){const names=colors.length?colors:['بدون رنگ'];$('colorStockInputs').innerHTML=names.map((color,i)=>'<div class="field" style="margin:0"><label for="color-stock-'+i+'">'+escapeHtml(color)+'</label><input id="color-stock-'+i+'" data-color-stock="'+escapeHtml(color)+'" type="number" min="0" step="1" inputmode="numeric" value="'+escapeHtml(values[color]??0)+'" required></div>').join('');$('stock').value=String(names.reduce((sum,color)=>sum+Math.max(0,Number(values[color])||0),0));}
@@ -237,12 +250,13 @@ $('refreshOrders').addEventListener('click',async()=>{try{await loadOrders();sta
 $('orderFilter').addEventListener('change',renderOrders);
 $('orderSearch').addEventListener('input',renderOrders);
 $('salesPeriod').addEventListener('change',renderSalesReport);
+$('refreshSiteVisits').addEventListener('click',async()=>{try{await loadSiteVisits();status('آمار بازدید به‌روز شد.','ok');}catch(e){status('دریافت آمار بازدید انجام نشد: '+e.message,'error');}});
 $('orders').addEventListener('click',async e=>{const historyBtn=e.target.closest('[data-toggle-history]');if(historyBtn){const panel=$('history-'+historyBtn.dataset.toggleHistory);if(panel)panel.classList.toggle('hidden');return;}const archiveBtn=e.target.closest('[data-archive-order]');if(archiveBtn){const id=archiveBtn.dataset.archiveOrder;if(!window.confirm('این سفارش از فهرست اصلی پنهان و به بایگانی منتقل شود؟'))return;archiveBtn.disabled=true;const {error}=await client.from('orders').update({archived_at:new Date().toISOString()}).eq('id',id);if(error){archiveBtn.disabled=false;status('بایگانی سفارش انجام نشد: '+error.message,'error');return;}status('سفارش به بایگانی منتقل شد.','ok');await loadOrders();return;}const deleteBtn=e.target.closest('[data-delete-order]');if(deleteBtn){const id=deleteBtn.dataset.deleteOrder;const order=allOrders.find(o=>String(o.id)===String(id));if(!order||!order.archived_at){status('برای حذف دائمی، ابتدا سفارش باید در بایگانی باشد.','error');return;}if(!window.confirm('هشدار: این سفارش و تاریخچه وضعیت آن برای همیشه حذف می‌شود و قابل بازگردانی نیست. مطمئنی؟'))return;deleteBtn.disabled=true;const {data:deleted,error}=await client.rpc('delete_archived_order',{p_order_id:id});if(error){deleteBtn.disabled=false;status('حذف سفارش انجام نشد: '+error.message,'error');return;}if(deleted!==true){deleteBtn.disabled=false;status('حذف سفارش تأیید نشد؛ سفارش همچنان باقی است.','error');return;}status('سفارش و تاریخچه آن به‌طور دائمی حذف شد.','ok');await loadOrders();return;}const restoreBtn=e.target.closest('[data-unarchive-order]');if(restoreBtn){const id=restoreBtn.dataset.unarchiveOrder;restoreBtn.disabled=true;const {error}=await client.from('orders').update({archived_at:null}).eq('id',id);if(error){restoreBtn.disabled=false;status('بازگرداندن سفارش انجام نشد: '+error.message,'error');return;}status('سفارش به فهرست اصلی بازگردانده شد.','ok');await loadOrders();return;}const btn=e.target.closest('[data-save-order]');if(!btn)return;const id=btn.dataset.saveOrder;const select=$('orders').querySelector('[data-order-status="'+id+'"]');if(!select)return;btn.disabled=true;const {error}=await client.from('orders').update({status:select.value}).eq('id',id);btn.disabled=false;if(error){status('ثبت وضعیت سفارش انجام نشد: '+error.message,'error');return;}status('وضعیت سفارش به‌روزرسانی شد.','ok');await loadOrders();});
 async function startApp(){
 const {data:{session}}=await client.auth.getSession();
 if(!session){showLogin();status('برای مدیریت محصولات وارد حساب مدیر شو.');return;}
 showApp();status('در حال دریافت اطلاعات فروشگاه…');
-try{await loadCategories();await loadProducts();await loadOrders();status('پنل مدیریت آماده است.','ok');}
+try{await loadCategories();await loadProducts();await loadOrders();await loadSiteVisits();status('پنل مدیریت آماده است.','ok');}
 catch(e){status('خطا در دریافت اطلاعات: '+e.message,'error');}
 }
 if(!window.supabase||!window.SUPABASE_URL||!window.SUPABASE_PUBLISHABLE_KEY||window.SUPABASE_PUBLISHABLE_KEY.includes('PASTE_')){
