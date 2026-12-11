@@ -36,7 +36,7 @@
 <div class="field"><label for="category">دسته‌بندی</label><select id="category" required></select></div>
 </div>
 <div class="field"><label for="description">توضیحات محصول</label><textarea id="description" maxlength="1500" placeholder="جنس، کاربرد، ویژگی‌ها و توضیحات محصول"></textarea></div>
-<div class="field"><label for="colors">رنگ‌های موجود</label><input id="colors" maxlength="300" placeholder="مثلاً مشکی، کرم، قهوه‌ای"><span class="hint">نام رنگ‌ها را با ویرگول از هم جدا کن. اگر محصول تک‌رنگ است، فقط همان رنگ را بنویس.</span></div>
+<div class="field"><label for="colors">رنگ‌های محصول</label><input id="colors" maxlength="300" placeholder="مثلاً مشکی، کرم، قهوه‌ای"><span class="hint">نام رنگ‌ها را با ویرگول از هم جدا کن. موجودی هر رنگ را در قسمت زیر جداگانه وارد کن.</span></div><div class="field"><label>موجودی هر رنگ</label><span class="hint">برای هر رنگ تعداد واقعی را وارد کن. رنگی که موجودی صفر داشته باشد در سایت قابل سفارش نیست.</span><div id="colorStockInputs" class="grid"></div></div>
 <div class="grid">
 <div class="field"><label for="price">قیمت فروش به تومان</label><input id="price" inputmode="numeric" required placeholder="مثلاً ۱۵۹۹۰۰۰"></div>
 <div class="field"><label for="purchasePrice">قیمت خرید به تومان</label><input id="purchasePrice" inputmode="numeric" placeholder="مثلاً ۷۵۰۰۰۰"><span class="hint">این مبلغ فقط در پنل مدیریت می‌ماند و به مشتری نمایش داده نمی‌شود.</span></div>
@@ -76,6 +76,9 @@
 const $=id=>document.getElementById(id);
 const statusBox=$('status');
 let client=null,categories=[],products=[],allOrders=[],orderHistory={};
+function parseProductColors(value){return String(value||'').split(/[,،؛;]/).map(x=>x.trim()).filter(Boolean);}
+function readColorStockInputs(){const result={};document.querySelectorAll('[data-color-stock]').forEach(input=>{result[input.dataset.colorStock]=input.value;});return result;}
+function renderColorStockFields(colors,values={}){const names=colors.length?colors:['بدون رنگ'];$('colorStockInputs').innerHTML=names.map((color,i)=>'<div class="field" style="margin:0"><label for="color-stock-'+i+'">'+escapeHtml(color)+'</label><input id="color-stock-'+i+'" data-color-stock="'+escapeHtml(color)+'" type="number" min="0" step="1" inputmode="numeric" value="'+escapeHtml(values[color]??0)+'" required></div>').join('');}
 function status(message,type){statusBox.textContent=message;statusBox.className='status'+(type?' '+type:'');}
 function escapeHtml(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function digits(value){return String(value||'').replace(/[۰-۹]/g,c=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(c)).replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace(/[^\d]/g,'');}
@@ -90,7 +93,7 @@ $('category').innerHTML=categories.map(c=>'<option value="'+escapeHtml(c.id)+'">
 }
 async function loadProducts(){
 $('products').innerHTML='<div class="empty">در حال دریافت محصولات…</div>';
-const {data,error}=await client.from('products').select('id,category_id,name,description,price,purchase_price,colors,stock,is_active,created_at,product_images(id,storage_path,alt_text,sort_order)').order('created_at',{ascending:false});
+const {data,error}=await client.from('products').select('id,category_id,name,description,price,purchase_price,colors,stock,is_active,created_at,product_images(id,storage_path,alt_text,sort_order),product_color_stock(color,stock)').order('created_at',{ascending:false});
 if(error)throw error;products=data||[];
 if(!products.length){$('products').innerHTML='<div class="empty">هنوز محصولی ثبت نشده است.</div>';return;}
 $('products').innerHTML=products.map(p=>{
@@ -160,11 +163,11 @@ if(historyError)throw historyError;
 renderSalesReport();renderOrders();
 }
 function resetForm(){
-$('productForm').reset();$('productId').value='';$('formTitle').textContent='افزودن محصول جدید';$('saveButton').textContent='ذخیره محصول';$('cancelEdit').classList.add('hidden');$('photoHint').textContent='برای محصول جدید حداقل یک عکس انتخاب کن.';
+$('productForm').reset();renderColorStockFields([],{});$('productId').value='';$('formTitle').textContent='افزودن محصول جدید';$('saveButton').textContent='ذخیره محصول';$('cancelEdit').classList.add('hidden');$('photoHint').textContent='برای محصول جدید حداقل یک عکس انتخاب کن.';
 }
 function editProduct(id){
 const p=products.find(x=>x.id===id);if(!p)return;
-$('productId').value=p.id;$('name').value=p.name;$('category').value=p.category_id;$('description').value=p.description||'';$('colors').value=Array.isArray(p.colors)?p.colors.join('، '):'';$('price').value=String(p.price);$('purchasePrice').value=p.purchase_price==null?'':String(p.purchase_price);$('stock').value=String(Number(p.stock)||0);
+$('productId').value=p.id;$('name').value=p.name;$('category').value=p.category_id;$('description').value=p.description||'';$('colors').value=Array.isArray(p.colors)?p.colors.join('، '):'';$('price').value=String(p.price);$('purchasePrice').value=p.purchase_price==null?'':String(p.purchase_price);$('stock').value=String(Number(p.stock)||0);renderColorStockFields(Array.isArray(p.colors)?p.colors:[],Object.fromEntries((p.product_color_stock||[]).map(x=>[x.color,x.stock])));
 $('formTitle').textContent='ویرایش محصول';$('saveButton').textContent='ذخیره تغییرات';$('cancelEdit').classList.remove('hidden');
 $('photoHint').textContent='برای افزودن عکس‌های بیشتر، عکس جدید انتخاب کن؛ عکس‌های فعلی حفظ می‌شوند.';
 window.scrollTo({top:0,behavior:'smooth'});
@@ -195,7 +198,7 @@ try{
 const id=$('productId').value;const price=Number(digits($('price').value));if(!price||price<1)throw new Error('قیمت را به تومان و به‌صورت عدد وارد کن.');
 const stockValue=$('stock').value.trim();const stock=Number(stockValue);if(stockValue===''||!Number.isInteger(stock)||stock<0)throw new Error('موجودی باید یک عدد صحیح و صفر یا بیشتر باشد.');
 const purchaseRaw=digits($('purchasePrice').value);const purchasePrice=purchaseRaw===''?null:Number(purchaseRaw);if(purchasePrice!==null&&(!Number.isFinite(purchasePrice)||purchasePrice<0))throw new Error('قیمت خرید باید عددی معتبر و صفر یا بیشتر باشد.');
-const payload={category_id:$('category').value,name:$('name').value.trim(),description:$('description').value.trim(),colors:$('colors').value.split(/[,،؛;]/).map(x=>x.trim()).filter(Boolean),price:price,purchase_price:purchasePrice,stock:stock,is_active:true};
+const colorNames=parseProductColors($('colors').value);const stockValues=readColorStockInputs();const colorRows=(colorNames.length?colorNames:['بدون رنگ']).map(color=>{const raw=stockValues[color];const qty=Number(raw);if(raw===undefined||raw===''||!Number.isInteger(qty)||qty<0)throw new Error('موجودی رنگ «'+color+'» باید عدد صحیح و صفر یا بیشتر باشد.');return {color,stock:qty};});const totalColorStock=colorRows.reduce((sum,row)=>sum+row.stock,0);const payload={category_id:$('category').value,name:$('name').value.trim(),description:$('description').value.trim(),colors:colorNames,price:price,purchase_price:purchasePrice,stock:totalColorStock,is_active:true};
 let productId=id;
 if(id){
 const {error}=await client.from('products').update(payload).eq('id',id);if(error)throw error;
@@ -203,6 +206,7 @@ const {error}=await client.from('products').update(payload).eq('id',id);if(error
 const {data,error}=await client.from('products').insert(payload).select('id').single();if(error)throw error;productId=data.id;
 }
 const files=Array.from($('photos').files||[]);if(files.length)await uploadPhotos(productId,files);
+const {error:stockError}=await client.from('product_color_stock').upsert(colorRows.map(row=>({product_id:productId,color:row.color,stock:row.stock})),{onConflict:'product_id,color'});if(stockError)throw stockError;
 if(!id&&!files.length)throw new Error('محصول ذخیره شد؛ برای نمایش در سایت هنوز باید عکس اضافه کنی.');
 resetForm();await loadProducts();status('محصول با موفقیت ذخیره شد.','ok');
 }catch(err){status('ذخیره کامل نشد: '+(err.message||'خطای نامشخص'),'error');}
@@ -217,7 +221,9 @@ toggle.disabled=true;const {error}=await client.from('products').update({is_acti
 if(error)status('تغییر وضعیت انجام نشد: '+error.message,'error');else{await loadProducts();status('وضعیت نمایش محصول تغییر کرد.','ok');}
 }
 });
+$('colors').addEventListener('input',()=>{const previous=readColorStockInputs();renderColorStockFields(parseProductColors($('colors').value),previous);});
 $('resetForm').addEventListener('click',resetForm);$('cancelEdit').addEventListener('click',resetForm);
+renderColorStockFields([],{});
 $('refresh').addEventListener('click',async()=>{try{await loadProducts();status('فهرست به‌روز شد.','ok');}catch(e){status(e.message,'error');}});
 $('refreshOrders').addEventListener('click',async()=>{try{await loadOrders();status('گزارش فروش و فهرست سفارش‌ها به‌روز شد.','ok');}catch(e){status('دریافت سفارش‌ها انجام نشد: '+e.message,'error');}});
 $('orderFilter').addEventListener('change',renderOrders);
