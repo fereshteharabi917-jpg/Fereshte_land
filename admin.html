@@ -75,7 +75,7 @@
 (function(){
 const $=id=>document.getElementById(id);
 const statusBox=$('status');
-let client=null,categories=[],products=[],allOrders=[];
+let client=null,categories=[],products=[],allOrders=[],orderHistory={};
 function status(message,type){statusBox.textContent=message;statusBox.className='status'+(type?' '+type:'');}
 function escapeHtml(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function digits(value){return String(value||'').replace(/[۰-۹]/g,c=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(c)).replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace(/[^\d]/g,'');}
@@ -142,13 +142,22 @@ const statuses=[['new','جدید'],['confirmed','تأییدشده'],['preparing'
 $('orders').innerHTML=data.map(o=>{
 const lines=Array.isArray(o.items)?o.items.map(it=>escapeHtml(it.name||'محصول')+(it.color?' · رنگ '+escapeHtml(it.color):'')+' × '+Number(it.qty||1)).join('<br>'):'';
 const date=new Date(o.created_at).toLocaleString('fa-IR');
-return '<article class="product-row" style="grid-template-columns:1fr"><div><h3>سفارش #'+escapeHtml(String(o.id).slice(0,8))+' · '+escapeHtml(o.customer_name||'')+'</h3><p>'+escapeHtml(o.phone||'')+' · '+date+' · روش: '+escapeHtml(o.channel||'')+'</p><p>'+lines+'</p><p><strong>مبلغ کل: '+money(o.total)+'</strong></p><div class="actions"><select data-order-status="'+o.id+'" aria-label="وضعیت سفارش" style="font:inherit;border:1px solid var(--line);border-radius:12px;padding:8px;background:#fff">'+statuses.map(st=>'<option value="'+st[0]+'" '+(o.status===st[0]?'selected':'')+'>'+st[1]+'</option>').join('')+'</select><button type="button" data-save-order="'+o.id+'">ثبت وضعیت</button></div></div></article>';
+const history=orderHistory[o.id]||[];
+const statusNames=Object.fromEntries(statuses);
+const historyHtml=history.length?history.map(h=>'<div style="padding:8px 0;border-bottom:1px solid var(--line)"><strong>'+escapeHtml(statusNames[h.new_status]||h.new_status||'')+'</strong>'+(h.old_status?' <span class="hint">از '+escapeHtml(statusNames[h.old_status]||h.old_status)+' به این وضعیت</span>':' <span class="hint">وضعیت اولیه سفارش</span>')+'<div class="hint">'+escapeHtml(new Date(h.changed_at).toLocaleString('fa-IR'))+'</div></div>').join(''):'<div class="hint">هنوز سابقه‌ای برای این سفارش ثبت نشده است.</div>';
+return '<article class="product-row" style="grid-template-columns:1fr"><div><h3>سفارش #'+escapeHtml(String(o.id).slice(0,8))+' · '+escapeHtml(o.customer_name||'')+'</h3><p>'+escapeHtml(o.phone||'')+' · '+date+' · روش: '+escapeHtml(o.channel||'')+'</p><p>'+lines+'</p><p><strong>مبلغ کل: '+money(o.total)+'</strong></p><div class="actions"><select data-order-status="'+o.id+'" aria-label="وضعیت سفارش" style="font:inherit;border:1px solid var(--line);border-radius:12px;padding:8px;background:#fff">'+statuses.map(st=>'<option value="'+st[0]+'" '+(o.status===st[0]?'selected':'')+'>'+st[1]+'</option>').join('')+'</select><button type="button" data-save-order="'+o.id+'">ثبت وضعیت</button><button type="button" class="light" data-toggle-history="'+o.id+'">تاریخچه وضعیت</button></div><div id="history-'+o.id+'" class="hidden" style="margin-top:12px;padding:12px;background:#fbf7f2;border-radius:12px">'+historyHtml+'</div></div></article>';
 }).join('');
 }
 async function loadOrders(){
 $('orders').innerHTML='<div class="empty">در حال دریافت سفارش‌ها…</div>';
 const {data,error}=await client.from('orders').select('id,created_at,customer_name,phone,items,total,status,channel').order('created_at',{ascending:false}).limit(1000);
-if(error)throw error;allOrders=data||[];renderSalesReport();renderOrders();
+if(error)throw error;allOrders=data||[];orderHistory={};
+if(allOrders.length){
+const {data:history,error:historyError}=await client.from('order_status_history').select('id,order_id,old_status,new_status,changed_at').in('order_id',allOrders.map(o=>o.id)).order('changed_at',{ascending:false});
+if(historyError)throw historyError;
+(history||[]).forEach(h=>{(orderHistory[h.order_id] ||= []).push(h);});
+}
+renderSalesReport();renderOrders();
 }
 function resetForm(){
 $('productForm').reset();$('productId').value='';$('formTitle').textContent='افزودن محصول جدید';$('saveButton').textContent='ذخیره محصول';$('cancelEdit').classList.add('hidden');$('photoHint').textContent='برای محصول جدید حداقل یک عکس انتخاب کن.';
@@ -213,7 +222,7 @@ $('refresh').addEventListener('click',async()=>{try{await loadProducts();status(
 $('refreshOrders').addEventListener('click',async()=>{try{await loadOrders();status('گزارش فروش و فهرست سفارش‌ها به‌روز شد.','ok');}catch(e){status('دریافت سفارش‌ها انجام نشد: '+e.message,'error');}});
 $('orderFilter').addEventListener('change',renderOrders);
 $('salesPeriod').addEventListener('change',renderSalesReport);
-$('orders').addEventListener('click',async e=>{const btn=e.target.closest('[data-save-order]');if(!btn)return;const id=btn.dataset.saveOrder;const select=$('orders').querySelector('[data-order-status="'+id+'"]');if(!select)return;btn.disabled=true;const {error}=await client.from('orders').update({status:select.value}).eq('id',id);btn.disabled=false;if(error){status('ثبت وضعیت سفارش انجام نشد: '+error.message,'error');return;}status('وضعیت سفارش به‌روزرسانی شد.','ok');await loadOrders();});
+$('orders').addEventListener('click',async e=>{const historyBtn=e.target.closest('[data-toggle-history]');if(historyBtn){const panel=$('history-'+historyBtn.dataset.toggleHistory);if(panel)panel.classList.toggle('hidden');return;}const btn=e.target.closest('[data-save-order]');if(!btn)return;const id=btn.dataset.saveOrder;const select=$('orders').querySelector('[data-order-status="'+id+'"]');if(!select)return;btn.disabled=true;const {error}=await client.from('orders').update({status:select.value}).eq('id',id);btn.disabled=false;if(error){status('ثبت وضعیت سفارش انجام نشد: '+error.message,'error');return;}status('وضعیت سفارش به‌روزرسانی شد.','ok');await loadOrders();});
 async function startApp(){
 const {data:{session}}=await client.auth.getSession();
 if(!session){showLogin();status('برای مدیریت محصولات وارد حساب مدیر شو.');return;}
