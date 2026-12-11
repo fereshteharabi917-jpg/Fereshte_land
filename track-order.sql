@@ -1,8 +1,5 @@
 -- Fereshte Land: secure customer order tracking
--- Run once in Supabase SQL Editor.
--- Customers must provide both the 12-character order code and the phone number
--- saved with that order. Only minimal order details are returned.
-
+-- Supports legacy 8-character and newer 12-character order codes.
 create or replace function public.track_customer_order(
   p_order_code text,
   p_phone text
@@ -34,61 +31,47 @@ begin
     'g'
   );
 
-  if v_code !~ '^[0-9a-f]{12} or length(v_phone) < 10 or length(v_phone) > 13 then
+  if v_code !~ '^(?:[0-9a-f]{8}|[0-9a-f]{12})$'
+     or length(v_phone) < 10
+     or length(v_phone) > 13 then
     return;
   end if;
 
   select count(*) into v_count
   from public.orders o
-  where left(o.id::text, 12) = v_code
+  where left(o.id::text, length(v_code)) = v_code
     and regexp_replace(
-      translate(coalesce(o.phone, ''), '۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩', '01234567890123456789'),
-      '[^0-9]', '', 'g'
+      translate(
+        coalesce(o.phone, ''),
+        '۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩',
+        '01234567890123456789'
+      ),
+      '[^0-9]',
+      '',
+      'g'
     ) = v_phone;
 
-  -- Never return an ambiguous match if two orders happen to share the same short code and phone.
   if v_count <> 1 then
     return;
   end if;
 
   return query
-  select o.status::text, o.created_at, o.total, coalesce(o.items, '[]'::jsonb)
+  select
+    o.status::text,
+    o.created_at,
+    o.total,
+    coalesce(o.items, '[]'::jsonb)
   from public.orders o
-  where left(o.id::text, 8) = v_code
+  where left(o.id::text, length(v_code)) = v_code
     and regexp_replace(
-      translate(coalesce(o.phone, ''), '۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩', '01234567890123456789'),
-      '[^0-9]', '', 'g'
-    ) = v_phone
-  limit 1;
-end;
-$$;
-
-revoke all on function public.track_customer_order(text, text) from public;
-grant execute on function public.track_customer_order(text, text) to anon, authenticated;
- or length(v_phone) < 10 or length(v_phone) > 13 then
-    return;
-  end if;
-
-  select count(*) into v_count
-  from public.orders o
-  where left(o.id::text, 8) = v_code
-    and regexp_replace(
-      translate(coalesce(o.phone, ''), '۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩', '01234567890123456789'),
-      '[^0-9]', '', 'g'
-    ) = v_phone;
-
-  -- Never return an ambiguous match if two orders happen to share the same short code and phone.
-  if v_count <> 1 then
-    return;
-  end if;
-
-  return query
-  select o.status::text, o.created_at, o.total, coalesce(o.items, '[]'::jsonb)
-  from public.orders o
-  where left(o.id::text, 8) = v_code
-    and regexp_replace(
-      translate(coalesce(o.phone, ''), '۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩', '01234567890123456789'),
-      '[^0-9]', '', 'g'
+      translate(
+        coalesce(o.phone, ''),
+        '۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩',
+        '01234567890123456789'
+      ),
+      '[^0-9]',
+      '',
+      'g'
     ) = v_phone
   limit 1;
 end;
