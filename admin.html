@@ -62,7 +62,7 @@
 </section>
 <section class="card">
 <div class="actions" style="justify-content:space-between"><h2>سفارش‌های مشتریان</h2><button id="refreshOrders" type="button" class="light">به‌روزرسانی سفارش‌ها</button></div>
-<div class="field" style="max-width:320px"><label for="orderFilter">فیلتر وضعیت سفارش</label><select id="orderFilter"><option value="all">همه سفارش‌ها</option><option value="new">جدید</option><option value="confirmed">تأییدشده</option><option value="preparing">در حال آماده‌سازی</option><option value="sent">ارسال‌شده</option><option value="completed">تکمیل‌شده</option><option value="cancelled">لغوشده</option></select></div>
+<div class="grid"><div class="field"><label for="orderFilter">فیلتر وضعیت سفارش</label><select id="orderFilter"><option value="all">همه سفارش‌ها</option><option value="new">جدید</option><option value="confirmed">تأییدشده</option><option value="preparing">در حال آماده‌سازی</option><option value="sent">ارسال‌شده</option><option value="completed">تکمیل‌شده</option><option value="cancelled">لغوشده</option></select></div><div class="field"><label for="orderSearch">جست‌وجوی سفارش</label><input id="orderSearch" type="search" placeholder="نام، شماره تماس، کد سفارش یا نام محصول"></div></div>
 <div class="hint">سفارش‌هایی که مشتری از طریق سبد خرید ثبت می‌کند در این بخش نمایش داده می‌شوند.</div>
 <div id="orders" class="product-list"><div class="empty">در حال دریافت سفارش‌ها…</div></div>
 </section>
@@ -136,7 +136,7 @@ $('profitNote').textContent=missingCostUnits?'برای '+new Intl.NumberFormat('
 $('bestSellers').innerHTML='<h3 style="font-size:1rem;margin:0 0 10px">پرفروش‌ترین مدل‌ها</h3>'+(ranking.length?'<div class="product-list">'+ranking.slice(0,5).map((p,i)=>'<div style="display:flex;justify-content:space-between;gap:12px;padding:10px 12px;border:1px solid var(--line);border-radius:12px"><span>'+(i+1)+'. '+escapeHtml(p.name)+'</span><strong>'+new Intl.NumberFormat('fa-IR').format(p.qty)+' عدد</strong></div>').join('')+'</div>':'<div class="empty">در این بازه سفارش تأییدشده‌ای برای رتبه‌بندی مدل‌ها وجود ندارد.</div>');
 }
 function renderOrders(){
-const filter=$('orderFilter').value,data=filter==='all'?allOrders:allOrders.filter(o=>o.status===filter);
+const filter=$('orderFilter').value,query=$('orderSearch').value.trim().toLocaleLowerCase('fa-IR'),normalizedQuery=digits(query),filtered=filter==='all'?allOrders:allOrders.filter(o=>o.status===filter),data=query?filtered.filter(o=>{const haystack=[o.id,String(o.id).slice(0,8),o.customer_name,o.phone,...(Array.isArray(o.items)?o.items.flatMap(it=>[it.name,it.color]):[])].join(' ').toLocaleLowerCase('fa-IR');return haystack.includes(query)||(normalizedQuery&&digits(o.phone).includes(normalizedQuery));}):filtered;
 if(!data.length){$('orders').innerHTML='<div class="empty">سفارشی با این وضعیت پیدا نشد.</div>';return;}
 const statuses=[['new','جدید'],['confirmed','تأییدشده'],['preparing','در حال آماده‌سازی'],['sent','ارسال‌شده'],['completed','تکمیل‌شده'],['cancelled','لغوشده']];
 $('orders').innerHTML=data.map(o=>{
@@ -221,6 +221,7 @@ $('resetForm').addEventListener('click',resetForm);$('cancelEdit').addEventListe
 $('refresh').addEventListener('click',async()=>{try{await loadProducts();status('فهرست به‌روز شد.','ok');}catch(e){status(e.message,'error');}});
 $('refreshOrders').addEventListener('click',async()=>{try{await loadOrders();status('گزارش فروش و فهرست سفارش‌ها به‌روز شد.','ok');}catch(e){status('دریافت سفارش‌ها انجام نشد: '+e.message,'error');}});
 $('orderFilter').addEventListener('change',renderOrders);
+$('orderSearch').addEventListener('input',renderOrders);
 $('salesPeriod').addEventListener('change',renderSalesReport);
 $('orders').addEventListener('click',async e=>{const historyBtn=e.target.closest('[data-toggle-history]');if(historyBtn){const panel=$('history-'+historyBtn.dataset.toggleHistory);if(panel)panel.classList.toggle('hidden');return;}const btn=e.target.closest('[data-save-order]');if(!btn)return;const id=btn.dataset.saveOrder;const select=$('orders').querySelector('[data-order-status="'+id+'"]');if(!select)return;btn.disabled=true;const {error}=await client.from('orders').update({status:select.value}).eq('id',id);btn.disabled=false;if(error){status('ثبت وضعیت سفارش انجام نشد: '+error.message,'error');return;}status('وضعیت سفارش به‌روزرسانی شد.','ok');await loadOrders();});
 async function startApp(){
