@@ -23,7 +23,7 @@ footer{text-align:center;background:#473a37;color:#f7ece6;padding:22px;font-size
 <footer>© فرشته‌لند</footer>
 <script>
 const params=new URLSearchParams(location.search);const key=params.get('cat');
-fetch('catalog.json').then(r=>{if(!r.ok)throw new Error('catalog');return r.json()}).then(data=>{
+fetch('catalog.json?v=2026121106', {cache:'no-store'}).then(r=>{if(!r.ok)throw new Error('catalog');return r.json()}).then(data=>{
 const cat=data.categories.find(x=>x.id===key);if(!cat){document.getElementById('heading').textContent='دسته‌بندی پیدا نشد';document.getElementById('subtitle').textContent='از صفحه اصلی یکی از دسته‌ها را انتخاب کن.';document.getElementById('empty').hidden=false;return}
 document.title=cat.title+' | فرشته‌لند';document.getElementById('heading').textContent=cat.title;document.getElementById('subtitle').textContent=cat.description;
 const items=data.products.filter(x=>x.category===key);const gallery=document.getElementById('gallery');
