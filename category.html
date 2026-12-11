@@ -21,17 +21,29 @@ footer{text-align:center;background:#473a37;color:#f7ece6;padding:22px;font-size
 <body><header><div class="wrap"><nav><a class="brand" href="index.html">فرشته‌لند ✦</a><a class="back" href="index.html">بازگشت به صفحه اصلی ←</a></nav></div></header>
 <main class="wrap"><section class="intro"><span class="kicker">FERESHTE LAND COLLECTION</span><h1 id="heading">دسته‌بندی کیف‌ها</h1><p id="subtitle">مدل‌های این مجموعه را ببین.</p></section><section id="gallery" class="gallery" aria-live="polite"></section><section id="empty" class="empty" hidden><div class="heart">♡</div><h2>این مجموعه در حال آماده‌سازی است</h2><p>به‌محض اضافه‌شدن مدل‌ها، عکس‌هایشان در همین صفحه نمایش داده می‌شود.</p></section></main>
 <footer>© فرشته‌لند</footer>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="supabase-config.js"></script>
 <script>
-const params=new URLSearchParams(location.search);const key=params.get('cat');
-fetch('catalog.json?v=2026121106', {cache:'no-store'}).then(r=>{if(!r.ok)throw new Error('catalog');return r.json()}).then(data=>{
-const cat=data.categories.find(x=>x.id===key);if(!cat){document.getElementById('heading').textContent='دسته‌بندی پیدا نشد';document.getElementById('subtitle').textContent='از صفحه اصلی یکی از دسته‌ها را انتخاب کن.';document.getElementById('empty').hidden=false;return}
-document.title=cat.title+' | فرشته‌لند';document.getElementById('heading').textContent=cat.title;document.getElementById('subtitle').textContent=cat.description;
-const items=data.products.filter(x=>x.category===key);const gallery=document.getElementById('gallery');
-if(!items.length){document.getElementById('empty').hidden=false;return}
-const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+(function(){
+const params=new URLSearchParams(location.search),key=params.get('cat');
+const heading=document.getElementById('heading'),subtitle=document.getElementById('subtitle'),gallery=document.getElementById('gallery'),empty=document.getElementById('empty');
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function showEmpty(title,desc){heading.textContent=title;subtitle.textContent=desc;empty.hidden=false;}
+function photoUrl(path,client){if(!path)return '';if(/^https?:\/\//i.test(path))return path;return client.storage.from('product-images').getPublicUrl(path).data.publicUrl;}
+async function run(){
+if(!window.supabase||!window.SUPABASE_PUBLISHABLE_KEY||window.SUPABASE_PUBLISHABLE_KEY.includes('PASTE_'))throw new Error('config');
+const client=window.supabase.createClient(window.SUPABASE_URL,window.SUPABASE_PUBLISHABLE_KEY);
+const {data:cat,error:catError}=await client.from('categories').select('id,name,description').eq('id',key).maybeSingle();
+if(catError)throw catError;if(!cat){showEmpty('دسته‌بندی پیدا نشد','از صفحه اصلی یکی از دسته‌ها را انتخاب کن.');return;}
+document.title=cat.name+' | فرشته‌لند';heading.textContent=cat.name;subtitle.textContent=cat.description||'مدل‌های این مجموعه را ببین.';
+const {data:items,error}=await client.from('products').select('id,name,description,price,product_images(storage_path,alt_text,sort_order)').eq('category_id',key).eq('is_active',true).order('created_at',{ascending:false});
+if(error)throw error;
+if(!items||!items.length){showEmpty('این مجموعه در حال آماده‌سازی است','به‌محض اضافه‌شدن مدل‌ها، عکس‌هایشان در همین صفحه نمایش داده می‌شود.');return;}
 gallery.innerHTML=items.map(item=>{
-const pics=(item.images&&item.images.length?item.images:[item.image]).filter(Boolean);
-return '<article class="item"><div class="photos">'+pics.map((src,i)=>'<img loading="lazy" src="'+esc(src)+'" alt="'+esc(item.name)+' - تصویر '+(i+1)+'">').join('')+'</div><div class="info"><h2>'+esc(item.name)+'</h2><p>'+esc(item.description||'')+'</p>'+(item.price?'<div class="price">'+esc(item.price)+'</div>':'')+'</div></article>';
+const pics=(item.product_images||[]).slice().sort((a,b)=>a.sort_order-b.sort_order);
+const images=pics.map((p,i)=>'<img loading="lazy" src="'+esc(photoUrl(p.storage_path,client))+'" alt="'+esc(p.alt_text||item.name)+' - تصویر '+(i+1)+'">').join('');
+return '<article class="item"><div class="photos">'+images+'</div><div class="info"><h2>'+esc(item.name)+'</h2><p>'+esc(item.description||'')+'</p><div class="price">'+new Intl.NumberFormat('fa-IR').format(Number(item.price)||0)+' تومان</div></div></article>';
 }).join('');
-}).catch(()=>{document.getElementById('heading').textContent='در حال آماده‌سازی';document.getElementById('empty').hidden=false});
+}
+run().catch(()=>showEmpty('اتصال به فروشگاه برقرار نشد','چند دقیقه دیگر دوباره امتحان کن یا تنظیمات اتصال را بررسی کن.'));
+})();
 </script></body></html>
