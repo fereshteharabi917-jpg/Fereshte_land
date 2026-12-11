@@ -43,15 +43,18 @@ const client=window.supabase.createClient(window.SUPABASE_URL,window.SUPABASE_PU
 const {data:cat,error:catError}=await client.from('categories').select('id,name,description').eq('id',key).maybeSingle();
 if(catError)throw catError;if(!cat){showEmpty('دسته‌بندی پیدا نشد','از صفحه اصلی یکی از دسته‌ها را انتخاب کن.');return;}
 document.title=cat.name+' | فرشته‌لند';heading.textContent=cat.name;subtitle.textContent=cat.description||'مدل‌های این مجموعه را ببین.';
-const {data:items,error}=await client.from('products').select('id,name,description,price,product_images(storage_path,alt_text,sort_order)').eq('category_id',key).eq('is_active',true).order('created_at',{ascending:false});
+const {data:items,error}=await client.from('products').select('id,name,description,price').eq('category_id',key).eq('is_active',true).order('created_at',{ascending:false});
 if(error)throw error;
-if(!items||!items.length){showEmpty('این مجموعه در حال آماده‌سازی است','به‌محض اضافه‌شدن مدل‌ها، عکس‌هایشان در همین صفحه نمایش داده می‌شود.');return;}
+if(!items||!items.length){showEmpty('هنوز محصول فعالی در این دسته نیست','اگر محصول را در پنل ثبت کرده‌ای، وضعیت فعال‌بودن و دسته‌بندی آن را بررسی می‌کنیم.');return;}
+const ids=items.map(item=>item.id);
+const {data:allPics,error:picError}=await client.from('product_images').select('product_id,storage_path,alt_text,sort_order').in('product_id',ids).order('sort_order',{ascending:true});
+if(picError)throw picError;
 gallery.innerHTML=items.map(item=>{
-const pics=(item.product_images||[]).slice().sort((a,b)=>a.sort_order-b.sort_order);
+const pics=(allPics||[]).filter(p=>p.product_id===item.id);
 const images=pics.map((p,i)=>'<img loading="lazy" role="button" tabindex="0" onclick="window.openProductPhoto(this.currentSrc||this.src,this.alt)" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();window.openProductPhoto(this.currentSrc||this.src,this.alt)}" src="'+esc(photoUrl(p.storage_path,client))+'" alt="'+esc(p.alt_text||item.name)+' - تصویر '+(i+1)+'">').join('');
 return '<article class="item"><div class="photos">'+images+'</div><div class="info"><h2>'+esc(item.name)+'</h2><p>'+esc(item.description||'')+'</p><div class="price">'+new Intl.NumberFormat('fa-IR').format(Number(item.price)||0)+' تومان</div></div></article>';
 }).join('');
 }
-run().catch(()=>showEmpty('اتصال به فروشگاه برقرار نشد','چند دقیقه دیگر دوباره امتحان کن یا تنظیمات اتصال را بررسی کن.'));
+run().catch(err=>showEmpty('بارگذاری محصولات با خطا روبه‌رو شد',String(err&&err.message?err.message:err).slice(0,220)));
 })();
 </script></body></html>
