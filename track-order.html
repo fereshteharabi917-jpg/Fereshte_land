@@ -59,7 +59,7 @@ form.addEventListener('submit',async event=>{
   document.getElementById('resultDate').textContent='تاریخ ثبت: '+new Date(order.order_created_at).toLocaleString('fa-IR');
   document.getElementById('resultItems').innerHTML=items.map(item=>'<div class="item"><span>'+safe(item.name||'محصول')+(item.color?' · '+safe(item.color):'')+'</span><strong>'+new Intl.NumberFormat('fa-IR').format(Number(item.qty)||1)+' عدد</strong></div>').join('')||'<div class="hint">جزئیات کالا در دسترس نیست.</div>';
   result.style.display='block';showMessage('وضعیت سفارش با موفقیت دریافت شد.',false);
- }catch(error){showMessage('دریافت وضعیت سفارش انجام نشد. لطفاً کمی بعد دوباره تلاش کن.',true);}
+ }catch(error){console.error('Order tracking error:',error);showMessage('خطای سامانه: '+(error&&error.message?error.message:'دریافت اطلاعات ناموفق بود'),true);}
  finally{button.disabled=false;button.textContent='نمایش وضعیت سفارش';}
 });
 })();
