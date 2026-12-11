@@ -40,7 +40,7 @@
 <div class="grid">
 <div class="field"><label for="price">قیمت فروش به تومان</label><input id="price" inputmode="numeric" required placeholder="مثلاً ۱۵۹۹۰۰۰"></div>
 <div class="field"><label for="purchasePrice">قیمت خرید به تومان</label><input id="purchasePrice" inputmode="numeric" placeholder="مثلاً ۷۵۰۰۰۰"><span class="hint">این مبلغ فقط در پنل مدیریت می‌ماند و به مشتری نمایش داده نمی‌شود.</span></div>
-<div class="field"><label for="stock">موجودی (تعداد)</label><input id="stock" type="number" min="0" step="1" inputmode="numeric" required value="0" placeholder="مثلاً ۵"><span class="hint">با تأیید سفارش، موجودی به‌صورت خودکار کم می‌شود و با لغو سفارش تأییدشده برمی‌گردد؛ برای شارژ کالا، عدد را از همین قسمت افزایش بده.</span></div>
+<div class="field"><label for="stock">موجودی (تعداد)</label><input id="stock" type="number" min="0" step="1" inputmode="numeric" value="0" readonly><span class="hint">موجودی کل به‌صورت خودکار از جمع موجودی رنگ‌ها محاسبه می‌شود. برای شارژ کالا، تعداد هر رنگ را در بخش بالا تغییر بده.</span></div>
 </div>
 <div class="field"><label for="photos">عکس‌های محصول</label><input id="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple><span class="hint">هر عکس حداکثر ۵ مگابایت؛ فرمت JPG، PNG یا WebP.</span></div>
 </div>
@@ -78,7 +78,7 @@ const statusBox=$('status');
 let client=null,categories=[],products=[],allOrders=[],orderHistory={};
 function parseProductColors(value){return String(value||'').split(/[,،؛;]/).map(x=>x.trim()).filter(Boolean);}
 function readColorStockInputs(){const result={};document.querySelectorAll('[data-color-stock]').forEach(input=>{result[input.dataset.colorStock]=input.value;});return result;}
-function renderColorStockFields(colors,values={}){const names=colors.length?colors:['بدون رنگ'];$('colorStockInputs').innerHTML=names.map((color,i)=>'<div class="field" style="margin:0"><label for="color-stock-'+i+'">'+escapeHtml(color)+'</label><input id="color-stock-'+i+'" data-color-stock="'+escapeHtml(color)+'" type="number" min="0" step="1" inputmode="numeric" value="'+escapeHtml(values[color]??0)+'" required></div>').join('');}
+function renderColorStockFields(colors,values={}){const names=colors.length?colors:['بدون رنگ'];$('colorStockInputs').innerHTML=names.map((color,i)=>'<div class="field" style="margin:0"><label for="color-stock-'+i+'">'+escapeHtml(color)+'</label><input id="color-stock-'+i+'" data-color-stock="'+escapeHtml(color)+'" type="number" min="0" step="1" inputmode="numeric" value="'+escapeHtml(values[color]??0)+'" required></div>').join('');$('stock').value=String(names.reduce((sum,color)=>sum+Math.max(0,Number(values[color])||0),0));}
 function status(message,type){statusBox.textContent=message;statusBox.className='status'+(type?' '+type:'');}
 function escapeHtml(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function digits(value){return String(value||'').replace(/[۰-۹]/g,c=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(c)).replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace(/[^\d]/g,'');}
@@ -222,6 +222,7 @@ if(error)status('تغییر وضعیت انجام نشد: '+error.message,'error
 }
 });
 $('colors').addEventListener('input',()=>{const previous=readColorStockInputs();renderColorStockFields(parseProductColors($('colors').value),previous);});
+$('colorStockInputs').addEventListener('input',()=>{$('stock').value=String(Array.from(document.querySelectorAll('[data-color-stock]')).reduce((sum,input)=>sum+Math.max(0,Number(input.value)||0),0));});
 $('resetForm').addEventListener('click',resetForm);$('cancelEdit').addEventListener('click',resetForm);
 renderColorStockFields([],{});
 $('refresh').addEventListener('click',async()=>{try{await loadProducts();status('فهرست به‌روز شد.','ok');}catch(e){status(e.message,'error');}});
