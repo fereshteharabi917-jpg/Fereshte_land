@@ -33,11 +33,16 @@ function render(){
 const cart=read();
 if(!cart.length){content.innerHTML='<section class="empty"><div class="heart">♡</div><h2>سبد خریدت هنوز خالی است</h2><p>از دسته‌بندی‌ها مدل موردعلاقه‌ات را انتخاب کن.</p><a class="shop" href="index.html#collection">دیدن دسته‌بندی‌ها</a></section>';return;}
 const total=cart.reduce((sum,p)=>sum+(Number(p.price)||0)*(Number(p.qty)||1),0);
-content.innerHTML='<section class="cart-list">'+cart.map(p=>'<article class="cart-item"><img src="'+String(p.image||'').replace(/["<>]/g,'')+'" alt=""><div><h2>'+escapeHtml(p.name)+'</h2><div class="unit">'+fmt(Number(p.price)||0)+'</div><div class="qty"><button type="button" data-minus="'+escapeHtml(p.id)+'" aria-label="کم کردن">−</button><span>'+Number(p.qty||1)+'</span><button type="button" data-plus="'+escapeHtml(p.id)+'" aria-label="زیاد کردن">+</button></div><div class="line-total">'+fmt((Number(p.price)||0)*(Number(p.qty)||1))+'</div></div><button type="button" class="remove" data-remove="'+escapeHtml(p.id)+'">حذف</button></article>').join('')+'</section><section class="summary"><div class="summary-row"><span>جمع کل کالاها</span><strong>'+fmt(total)+'</strong></div><p class="note">هزینه ارسال و تأیید موجودی هنگام هماهنگی سفارش در واتساپ اعلام می‌شود.</p><button class="checkout" id="checkout">ثبت سفارش از طریق واتساپ</button></section>';
-document.getElementById('checkout').addEventListener('click',()=>{
-const lines=cart.map((p,i)=>(i+1)+') '+p.name+' | تعداد: '+p.qty+' | '+fmt(Number(p.price)*Number(p.qty))).join('\n');
-const message='سلام فرشته‌لند، می‌خواهم این سفارش را ثبت کنم:\n\n'+lines+'\n\nجمع کل کالاها: '+fmt(total)+'\nلطفاً موجودی و هزینه ارسال را تأیید کنید.';
-window.open('https://wa.me/989023496805?text='+encodeURIComponent(message),'_blank','noopener');
+content.innerHTML='<section class="cart-list">'+cart.map(p=>'<article class="cart-item"><img src="'+String(p.image||'').replace(/["<>]/g,'')+'" alt=""><div><h2>'+escapeHtml(p.name)+'</h2><div class="unit">'+fmt(Number(p.price)||0)+'</div><div class="qty"><button type="button" data-minus="'+escapeHtml(p.id)+'" aria-label="کم کردن">−</button><span>'+Number(p.qty||1)+'</span><button type="button" data-plus="'+escapeHtml(p.id)+'" aria-label="زیاد کردن">+</button></div><div class="line-total">'+fmt((Number(p.price)||0)*(Number(p.qty)||1))+'</div></div><button type="button" class="remove" data-remove="'+escapeHtml(p.id)+'">حذف</button></article>').join('')+'</section><section class="summary"><div class="summary-row"><span>جمع کل کالاها</span><strong>'+fmt(total)+'</strong></div><p class="note">هزینه ارسال و تأیید موجودی هنگام هماهنگی سفارش در واتساپ اعلام می‌شود.</p><button class="checkout" id="checkout">ثبت سفارش از طریق بله</button></section>';
+document.getElementById('checkout').addEventListener('click',async()=>{
+const lines=cart.map((p,i)=>(i+1)+') '+p.name+' | تعداد: '+p.qty+' | '+fmt(Number(p.price)*Number(p.qty))).join('\\n');
+const message='سلام فرشته‌لند، می‌خواهم این سفارش را ثبت کنم:\\n\\n'+lines+'\\n\\nجمع کل کالاها: '+fmt(total)+'\\nلطفاً موجودی و هزینه ارسال را تأیید کنید.';
+let box=document.getElementById('bale-order-message');
+if(!box){box=document.createElement('textarea');box.id='bale-order-message';box.readOnly=true;box.setAttribute('aria-label','متن سفارش برای ارسال در بله');box.style.cssText='display:block;width:100%;min-height:150px;margin-top:14px;padding:12px;border:1px solid #d9b8ad;border-radius:12px;background:#fffdfb;color:#342b29;font:inherit;direction:rtl';document.querySelector('.summary').appendChild(box);}
+box.value=message;
+try{await navigator.clipboard.writeText(message);document.getElementById('checkout').textContent='متن سفارش کپی شد؛ ورود به بله';}
+catch(e){box.focus();box.select();document.getElementById('checkout').textContent='متن آماده است؛ آن را کپی کن و وارد بله شو';}
+window.open('https://ble.ir/freshte_land','_blank','noopener');
 });
 }
 function escapeHtml(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
