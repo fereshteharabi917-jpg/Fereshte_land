@@ -36,6 +36,7 @@
 <div class="field"><label for="category">دسته‌بندی</label><select id="category" required></select></div>
 </div>
 <div class="field"><label for="description">توضیحات محصول</label><textarea id="description" maxlength="1500" placeholder="جنس، کاربرد، ویژگی‌ها و توضیحات محصول"></textarea></div>
+<div class="field"><label for="colors">رنگ‌های موجود</label><input id="colors" maxlength="300" placeholder="مثلاً مشکی، کرم، قهوه‌ای"><span class="hint">نام رنگ‌ها را با ویرگول از هم جدا کن. اگر محصول تک‌رنگ است، فقط همان رنگ را بنویس.</span></div>
 <div class="grid">
 <div class="field"><label for="price">قیمت به تومان</label><input id="price" inputmode="numeric" required placeholder="مثلاً ۱۵۹۹۰۰۰"></div>
 <div class="field"><label for="photos">عکس‌های محصول</label><input id="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple><span class="hint">هر عکس حداکثر ۵ مگابایت؛ فرمت JPG، PNG یا WebP.</span></div>
@@ -71,7 +72,7 @@ $('category').innerHTML=categories.map(c=>'<option value="'+escapeHtml(c.id)+'">
 }
 async function loadProducts(){
 $('products').innerHTML='<div class="empty">در حال دریافت محصولات…</div>';
-const {data,error}=await client.from('products').select('id,category_id,name,description,price,is_active,created_at,product_images(id,storage_path,alt_text,sort_order)').order('created_at',{ascending:false});
+const {data,error}=await client.from('products').select('id,category_id,name,description,price,colors,is_active,created_at,product_images(id,storage_path,alt_text,sort_order)').order('created_at',{ascending:false});
 if(error)throw error;products=data||[];
 if(!products.length){$('products').innerHTML='<div class="empty">هنوز محصولی ثبت نشده است.</div>';return;}
 $('products').innerHTML=products.map(p=>{
@@ -85,7 +86,7 @@ $('productForm').reset();$('productId').value='';$('formTitle').textContent='ا�
 }
 function editProduct(id){
 const p=products.find(x=>x.id===id);if(!p)return;
-$('productId').value=p.id;$('name').value=p.name;$('category').value=p.category_id;$('description').value=p.description||'';$('price').value=String(p.price);
+$('productId').value=p.id;$('name').value=p.name;$('category').value=p.category_id;$('description').value=p.description||'';$('colors').value=Array.isArray(p.colors)?p.colors.join('، '):'';$('price').value=String(p.price);
 $('formTitle').textContent='ویرایش محصول';$('saveButton').textContent='ذخیره تغییرات';$('cancelEdit').classList.remove('hidden');
 $('photoHint').textContent='برای افزودن عکس‌های بیشتر، عکس جدید انتخاب کن؛ عکس‌های فعلی حفظ می‌شوند.';
 window.scrollTo({top:0,behavior:'smooth'});
@@ -114,7 +115,7 @@ $('productForm').addEventListener('submit',async e=>{
 e.preventDefault();const button=$('saveButton');button.disabled=true;
 try{
 const id=$('productId').value;const price=Number(digits($('price').value));if(!price||price<1)throw new Error('قیمت را به تومان و به‌صورت عدد وارد کن.');
-const payload={category_id:$('category').value,name:$('name').value.trim(),description:$('description').value.trim(),price:price,is_active:true};
+const payload={category_id:$('category').value,name:$('name').value.trim(),description:$('description').value.trim(),colors:$('colors').value.split(/[,،؛;]/).map(x=>x.trim()).filter(Boolean),price:price,is_active:true};
 let productId=id;
 if(id){
 const {error}=await client.from('products').update(payload).eq('id',id);if(error)throw error;
