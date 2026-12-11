@@ -19,7 +19,7 @@ main{padding:42px 0 70px}.heading{text-align:center;margin-bottom:24px}.heading 
 <section class="heading"><h1>پیگیری سفارش</h1><p>با کد سفارش و شماره موبایلی که هنگام خرید وارد کردی، وضعیت سفارشت را ببین.</p></section>
 <section class="card">
 <form id="trackForm">
-<div class="field"><label for="orderCode">کد سفارش</label><input id="orderCode" inputmode="text" autocomplete="off" maxlength="8" required placeholder="۸ حرف یا عدد اول کد سفارش"><span class="hint">کد ۸ کاراکتری در پیام ثبت سفارش برایت نمایش داده شده است.</span></div>
+<div class="field"><label for="orderCode">کد سفارش</label><input id="orderCode" inputmode="text" autocomplete="off" maxlength="12" required placeholder="۱۲ حرف یا عدد اول کد سفارش"><span class="hint">کد ۱۲ کاراکتری در پیام ثبت سفارش برایت نمایش داده شده است.</span></div>
 <div class="field"><label for="phone">شماره موبایل ثبت‌شده در سفارش</label><input id="phone" inputmode="tel" autocomplete="tel" maxlength="20" required placeholder="شماره موبایل هنگام ثبت سفارش"></div>
 <button class="submit" id="trackButton" type="submit">نمایش وضعیت سفارش</button>
 </form>
@@ -45,7 +45,7 @@ form.addEventListener('submit',async event=>{
  event.preventDefault();result.style.display='none';
  const code=document.getElementById('orderCode').value.trim().toLowerCase();
  const phone=digits(document.getElementById('phone').value);
- if(!/^[0-9a-f]{8}$/.test(code)||phone.length<10||phone.length>13){showMessage('کد سفارش ۸ کاراکتری و شماره موبایل معتبر را وارد کن.',true);return;}
+ if(!/^[0-9a-f]{12}$/.test(code)||phone.length<10||phone.length>13){showMessage('کد سفارش ۱۲ کاراکتری و شماره موبایل معتبر را وارد کن.',true);return;}
  if(!window.supabase||!window.SUPABASE_URL||!window.SUPABASE_PUBLISHABLE_KEY){showMessage('سامانه پیگیری موقتاً در دسترس نیست. کمی بعد دوباره تلاش کن.',true);return;}
  button.disabled=true;button.textContent='در حال بررسی…';
  try{
