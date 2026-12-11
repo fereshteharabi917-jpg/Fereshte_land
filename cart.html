@@ -57,7 +57,7 @@ async function submitOrder(channel,url){
   const {data:liveStocks,error:stockError}=await client.from('product_color_stock').select('product_id,color,stock').in('product_id',productIds);
   if(stockError)throw stockError;
   for(const item of items){const live=(liveStocks||[]).find(row=>row.product_id===item.product_id&&row.color===(item.color||'بدون رنگ'));if(!live||Number(live.stock)<item.qty)throw new Error('موجودی رنگ «'+(item.color||'بدون رنگ')+'» برای «'+item.name+'» کافی نیست. لطفاً سبد خرید را به‌روزرسانی کن.');}
-  const orderId=crypto.randomUUID();
+  const bytes=new Uint8Array(16);crypto.getRandomValues(bytes);bytes[6]=(bytes[6]&15)|64;bytes[8]=(bytes[8]&63)|128;const hex=Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');const orderId=hex.slice(0,8)+'-'+hex.slice(8,12)+'-'+hex.slice(12,16)+'-'+hex.slice(16,20)+'-'+hex.slice(20);
   const {error}=await client.from('orders').insert({id:orderId,customer_name:customerName,phone:phone,items:items,total:total,status:'new',channel:channel});
   if(error)throw error;
   const code=orderId.split('-').join('').substring(0,12);
