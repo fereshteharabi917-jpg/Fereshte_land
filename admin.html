@@ -54,6 +54,7 @@
 <section class="card">
 <h2>گزارش فروش</h2>
 <div class="hint">آمار فروش براساس سفارش‌های تأییدشده، در حال آماده‌سازی، ارسال‌شده و تکمیل‌شده محاسبه می‌شود؛ سفارش جدید و لغوشده در رتبه‌بندی فروش نیست.</div>
+<div class="field" style="max-width:320px;margin-top:14px"><label for="salesPeriod">بازه زمانی گزارش</label><select id="salesPeriod"><option value="all">از ابتدای فعالیت</option><option value="today">امروز</option><option value="week">این هفته</option><option value="month">این ماه</option></select></div>
 <div id="salesReport" class="grid" style="margin-top:14px"><div class="empty">در حال محاسبه گزارش…</div></div>
 <div id="bestSellers" style="margin-top:18px"></div>
 </section>
@@ -97,10 +98,19 @@ return '<article class="product-row"><img class="thumb" src="'+escapeHtml(first?
 }).join('');
 }
 const SALES_STATUSES=['confirmed','preparing','sent','completed'];
+function getSalesPeriodOrders(){
+const period=$('salesPeriod')?.value||'all';
+if(period==='all')return allOrders;
+const now=new Date(),start=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+if(period==='week'){const daysSinceSaturday=(now.getDay()+1)%7;start.setDate(start.getDate()-daysSinceSaturday);}
+if(period==='month')start.setDate(1);
+return allOrders.filter(o=>{const d=new Date(o.created_at);return !Number.isNaN(d.getTime())&&d>=start;});
+}
 function renderSalesReport(){
-const accepted=allOrders.filter(o=>SALES_STATUSES.includes(o.status));
+const periodOrders=getSalesPeriodOrders();
+const accepted=periodOrders.filter(o=>SALES_STATUSES.includes(o.status));
 const revenue=accepted.reduce((sum,o)=>sum+(Number(o.total)||0),0);
-const cancelled=allOrders.filter(o=>o.status==='cancelled').length;
+const cancelled=periodOrders.filter(o=>o.status==='cancelled').length;
 const sold={};
 accepted.forEach(o=>(Array.isArray(o.items)?o.items:[]).forEach(it=>{
 const qty=Math.max(0,Number(it.qty)||1),key=String(it.product_id||it.name||'محصول');
@@ -108,12 +118,12 @@ if(!sold[key])sold[key]={name:String(it.name||'محصول'),qty:0};sold[key].qty
 }));
 const ranking=Object.values(sold).sort((x,y)=>y.qty-x.qty);
 $('salesReport').innerHTML=[
-['کل سفارش‌ها',allOrders.length],
-['سفارش‌های غیرلغوشده',allOrders.filter(o=>o.status!=='cancelled').length],
+['کل سفارش‌ها',periodOrders.length],
+['سفارش‌های غیرلغوشده',periodOrders.filter(o=>o.status!=='cancelled').length],
 ['سفارش‌های لغوشده',cancelled],
 ['مبلغ فروش تأییدشده',money(revenue)]
 ].map(x=>'<div style="background:#fbf7f2;border:1px solid var(--line);border-radius:16px;padding:14px"><div class="hint">'+x[0]+'</div><strong style="font-size:1.15rem">'+(typeof x[1]==='number'?new Intl.NumberFormat('fa-IR').format(x[1]):x[1])+'</strong></div>').join('');
-$('bestSellers').innerHTML='<h3 style="font-size:1rem;margin:0 0 10px">پرفروش‌ترین مدل‌ها</h3>'+(ranking.length?'<div class="product-list">'+ranking.slice(0,5).map((p,i)=>'<div style="display:flex;justify-content:space-between;gap:12px;padding:10px 12px;border:1px solid var(--line);border-radius:12px"><span>'+(i+1)+'. '+escapeHtml(p.name)+'</span><strong>'+new Intl.NumberFormat('fa-IR').format(p.qty)+' عدد</strong></div>').join('')+'</div>':'<div class="empty">هنوز سفارش تأییدشده‌ای برای رتبه‌بندی مدل‌ها وجود ندارد.</div>');
+$('bestSellers').innerHTML='<h3 style="font-size:1rem;margin:0 0 10px">پرفروش‌ترین مدل‌ها</h3>'+(ranking.length?'<div class="product-list">'+ranking.slice(0,5).map((p,i)=>'<div style="display:flex;justify-content:space-between;gap:12px;padding:10px 12px;border:1px solid var(--line);border-radius:12px"><span>'+(i+1)+'. '+escapeHtml(p.name)+'</span><strong>'+new Intl.NumberFormat('fa-IR').format(p.qty)+' عدد</strong></div>').join('')+'</div>':'<div class="empty">در این بازه سفارش تأییدشده‌ای برای رتبه‌بندی مدل‌ها وجود ندارد.</div>');
 }
 function renderOrders(){
 const filter=$('orderFilter').value,data=filter==='all'?allOrders:allOrders.filter(o=>o.status===filter);
@@ -191,6 +201,7 @@ $('resetForm').addEventListener('click',resetForm);$('cancelEdit').addEventListe
 $('refresh').addEventListener('click',async()=>{try{await loadProducts();status('فهرست به‌روز شد.','ok');}catch(e){status(e.message,'error');}});
 $('refreshOrders').addEventListener('click',async()=>{try{await loadOrders();status('گزارش فروش و فهرست سفارش‌ها به‌روز شد.','ok');}catch(e){status('دریافت سفارش‌ها انجام نشد: '+e.message,'error');}});
 $('orderFilter').addEventListener('change',renderOrders);
+$('salesPeriod').addEventListener('change',renderSalesReport);
 $('orders').addEventListener('click',async e=>{const btn=e.target.closest('[data-save-order]');if(!btn)return;const id=btn.dataset.saveOrder;const select=$('orders').querySelector('[data-order-status="'+id+'"]');if(!select)return;btn.disabled=true;const {error}=await client.from('orders').update({status:select.value}).eq('id',id);btn.disabled=false;if(error){status('ثبت وضعیت سفارش انجام نشد: '+error.message,'error');return;}status('وضعیت سفارش به‌روزرسانی شد.','ok');await loadOrders();});
 async function startApp(){
 const {data:{session}}=await client.auth.getSession();
