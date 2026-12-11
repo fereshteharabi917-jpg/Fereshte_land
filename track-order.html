@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#fbf7f2">
+<title>پیگیری سفارش | فرشته‌لند</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#342b29;--muted:#81716d;--dark:#965d63;--cream:#fbf7f2;--paper:#fffdfb;--line:#eee3dc;--rose:#b8787b}
+*{box-sizing:border-box}body{margin:0;background:var(--cream);color:var(--ink);font-family:Vazirmatn,Tahoma,sans-serif;line-height:1.9}a{color:inherit;text-decoration:none}.wrap{width:min(760px,92%);margin:auto}
+header{background:#fbf7f2ed;border-bottom:1px solid var(--line)}nav{min-height:72px;display:flex;align-items:center;justify-content:space-between;gap:12px}.brand{font-size:1.3rem;font-weight:900;color:var(--dark)}.back{font-size:.88rem;color:var(--dark);font-weight:700}
+main{padding:42px 0 70px}.heading{text-align:center;margin-bottom:24px}.heading h1{font-size:1.9rem;margin:0}.heading p{color:var(--muted);margin:4px 0}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:22px;padding:24px;box-shadow:0 12px 35px #60443b0b}.field{display:flex;flex-direction:column;gap:6px;margin:14px 0}.field label{font-size:.86rem;font-weight:800}.field input{font:inherit;width:100%;border:1px solid #e5d8d0;border-radius:12px;background:white;padding:11px 13px;color:var(--ink);outline:none}.field input:focus{border-color:var(--rose)}.hint{font-size:.78rem;color:var(--muted)}.submit{display:block;width:100%;border:0;border-radius:999px;background:var(--dark);color:white;padding:12px 20px;font:inherit;font-weight:800;cursor:pointer;margin-top:18px}.submit:disabled{opacity:.55;cursor:wait}.message{margin-top:16px;padding:12px 14px;border-radius:12px;background:#f7efeb;color:var(--dark);font-size:.88rem;display:none}.message.error{background:#fff0ee;color:#9a4141}.result{display:none;margin-top:18px}.result-head{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap;border-bottom:1px solid var(--line);padding-bottom:14px}.code{font-weight:900;color:var(--dark);direction:ltr}.status{display:inline-flex;padding:5px 13px;border-radius:999px;background:#f2e7e1;color:var(--dark);font-size:.82rem;font-weight:800}.items{display:grid;gap:9px;margin-top:14px}.item{display:flex;justify-content:space-between;gap:12px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;font-size:.88rem}.date{color:var(--muted);font-size:.8rem;margin-top:10px}footer{text-align:center;background:#473a37;color:#f7ece6;padding:20px;font-size:.82rem}
+</style></head>
+<body>
+<header><div class="wrap"><nav><a class="brand" href="index.html">فرشته‌لند ✦</a><a class="back" href="index.html">بازگشت به فروشگاه ←</a></nav></div></header>
+<main class="wrap">
+<section class="heading"><h1>پیگیری سفارش</h1><p>با کد سفارش و شماره موبایلی که هنگام خرید وارد کردی، وضعیت سفارشت را ببین.</p></section>
+<section class="card">
+<form id="trackForm">
+<div class="field"><label for="orderCode">کد سفارش</label><input id="orderCode" inputmode="text" autocomplete="off" maxlength="8" required placeholder="۸ حرف یا عدد اول کد سفارش"><span class="hint">کد ۸ کاراکتری در پیام ثبت سفارش برایت نمایش داده شده است.</span></div>
+<div class="field"><label for="phone">شماره موبایل ثبت‌شده در سفارش</label><input id="phone" inputmode="tel" autocomplete="tel" maxlength="20" required placeholder="شماره موبایل هنگام ثبت سفارش"></div>
+<button class="submit" id="trackButton" type="submit">نمایش وضعیت سفارش</button>
+</form>
+<div id="message" class="message" role="status" aria-live="polite"></div>
+<section id="result" class="result" aria-live="polite">
+<div class="result-head"><div><div class="hint">کد سفارش</div><div class="code" id="resultCode"></div></div><span class="status" id="resultStatus"></span></div>
+<div class="date" id="resultDate"></div>
+<h3 style="font-size:1rem;margin:16px 0 4px">اقلام سفارش</h3><div id="resultItems" class="items"></div>
+</section>
+</section>
+</main>
+<footer>© فرشته‌لند</footer>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="supabase-config.js"></script>
+<script>
+(function(){
+const form=document.getElementById('trackForm'),button=document.getElementById('trackButton'),message=document.getElementById('message'),result=document.getElementById('result');
+const statusNames={new:'ثبت‌شده و در انتظار بررسی',confirmed:'تأییدشده',preparing:'در حال آماده‌سازی',sent:'ارسال‌شده',completed:'تکمیل‌شده',cancelled:'لغوشده'};
+const digits=value=>String(value||'').replace(/[۰-۹]/g,c=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(c)).replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace(/\D/g,'');
+const safe=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=value=>new Intl.NumberFormat('fa-IR').format(Number(value)||0)+' تومان';
+function showMessage(text,isError){message.textContent=text;message.className='message'+(isError?' error':'');message.style.display='block';}
+form.addEventListener('submit',async event=>{
+ event.preventDefault();result.style.display='none';
+ const code=document.getElementById('orderCode').value.trim().toLowerCase();
+ const phone=digits(document.getElementById('phone').value);
+ if(!/^[0-9a-f]{8}$/.test(code)||phone.length<10||phone.length>13){showMessage('کد سفارش ۸ کاراکتری و شماره موبایل معتبر را وارد کن.',true);return;}
+ if(!window.supabase||!window.SUPABASE_URL||!window.SUPABASE_PUBLISHABLE_KEY){showMessage('سامانه پیگیری موقتاً در دسترس نیست. کمی بعد دوباره تلاش کن.',true);return;}
+ button.disabled=true;button.textContent='در حال بررسی…';
+ try{
+  const client=window.supabase.createClient(window.SUPABASE_URL,window.SUPABASE_PUBLISHABLE_KEY);
+  const {data,error}=await client.rpc('track_customer_order',{p_order_code:code,p_phone:phone});
+  if(error)throw error;
+  if(!Array.isArray(data)||data.length!==1){showMessage('سفارشی با این کد و شماره موبایل پیدا نشد. اطلاعات را بررسی کن.',true);return;}
+  const order=data[0],items=Array.isArray(order.order_items)?order.order_items:[];
+  document.getElementById('resultCode').textContent=code.toUpperCase();
+  document.getElementById('resultStatus').textContent=statusNames[order.order_status]||'وضعیت نامشخص';
+  document.getElementById('resultDate').textContent='تاریخ ثبت: '+new Date(order.order_created_at).toLocaleString('fa-IR');
+  document.getElementById('resultItems').innerHTML=items.map(item=>'<div class="item"><span>'+safe(item.name||'محصول')+(item.color?' · '+safe(item.color):'')+'</span><strong>'+new Intl.NumberFormat('fa-IR').format(Number(item.qty)||1)+' عدد</strong></div>').join('')||'<div class="hint">جزئیات کالا در دسترس نیست.</div>';
+  result.style.display='block';showMessage('وضعیت سفارش با موفقیت دریافت شد.',false);
+ }catch(error){showMessage('دریافت وضعیت سفارش انجام نشد. لطفاً کمی بعد دوباره تلاش کن.',true);}
+ finally{button.disabled=false;button.textContent='نمایش وضعیت سفارش';}
+});
+})();
+</script></body></html>
