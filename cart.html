@@ -57,7 +57,7 @@ async function submitOrder(channel,url){
   const orderId=crypto.randomUUID();
   const {error}=await client.from('orders').insert({id:orderId,customer_name:customerName,phone:phone,items:items,total:total,status:'new',channel:channel});
   if(error)throw error;
-  const code=orderId.slice(0,12);
+  const code=orderId.replace(/-/g,'').slice(0,12);
   const lines=items.map((p,i)=>(i+1)+') '+p.name+(p.color?' | رنگ: '+p.color:'')+' | تعداد: '+p.qty+' | '+fmt(p.line_total)).join('\n');
   const message='سلام فرشته‌لند، سفارش من با کد '+code+' ثبت شد.\nنام: '+customerName+'\nشماره تماس: '+phone+'\n\n'+lines+'\n\nجمع کل کالاها: '+fmt(total)+'\nلطفاً موجودی و هزینه ارسال را تأیید کنید.';
   showMessage(message);
