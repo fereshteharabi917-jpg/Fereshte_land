@@ -38,7 +38,8 @@
 <div class="field"><label for="description">توضیحات محصول</label><textarea id="description" maxlength="1500" placeholder="جنس، کاربرد، ویژگی‌ها و توضیحات محصول"></textarea></div>
 <div class="field"><label for="colors">رنگ‌های موجود</label><input id="colors" maxlength="300" placeholder="مثلاً مشکی، کرم، قهوه‌ای"><span class="hint">نام رنگ‌ها را با ویرگول از هم جدا کن. اگر محصول تک‌رنگ است، فقط همان رنگ را بنویس.</span></div>
 <div class="grid">
-<div class="field"><label for="price">قیمت به تومان</label><input id="price" inputmode="numeric" required placeholder="مثلاً ۱۵۹۹۰۰۰"></div>
+<div class="field"><label for="price">قیمت فروش به تومان</label><input id="price" inputmode="numeric" required placeholder="مثلاً ۱۵۹۹۰۰۰"></div>
+<div class="field"><label for="purchasePrice">قیمت خرید به تومان</label><input id="purchasePrice" inputmode="numeric" placeholder="مثلاً ۷۵۰۰۰۰"><span class="hint">این مبلغ فقط در پنل مدیریت می‌ماند و به مشتری نمایش داده نمی‌شود.</span></div>
 <div class="field"><label for="stock">موجودی (تعداد)</label><input id="stock" type="number" min="0" step="1" inputmode="numeric" required value="0" placeholder="مثلاً ۵"><span class="hint">بعد از تأیید سفارش، موجودی را از همین قسمت کم کن؛ هر زمان کالا رسید، عدد را افزایش بده.</span></div>
 </div>
 <div class="field"><label for="photos">عکس‌های محصول</label><input id="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple><span class="hint">هر عکس حداکثر ۵ مگابایت؛ فرمت JPG، PNG یا WebP.</span></div>
@@ -57,6 +58,7 @@
 <div class="field" style="max-width:320px;margin-top:14px"><label for="salesPeriod">بازه زمانی گزارش</label><select id="salesPeriod"><option value="all">از ابتدای فعالیت</option><option value="today">امروز</option><option value="week">این هفته</option><option value="month">این ماه</option></select></div>
 <div id="salesReport" class="grid" style="margin-top:14px"><div class="empty">در حال محاسبه گزارش…</div></div>
 <div id="bestSellers" style="margin-top:18px"></div>
+<div id="profitNote" class="hint" style="margin-top:12px"></div>
 </section>
 <section class="card">
 <div class="actions" style="justify-content:space-between"><h2>سفارش‌های مشتریان</h2><button id="refreshOrders" type="button" class="light">به‌روزرسانی سفارش‌ها</button></div>
@@ -88,13 +90,13 @@ $('category').innerHTML=categories.map(c=>'<option value="'+escapeHtml(c.id)+'">
 }
 async function loadProducts(){
 $('products').innerHTML='<div class="empty">در حال دریافت محصولات…</div>';
-const {data,error}=await client.from('products').select('id,category_id,name,description,price,colors,stock,is_active,created_at,product_images(id,storage_path,alt_text,sort_order)').order('created_at',{ascending:false});
+const {data,error}=await client.from('products').select('id,category_id,name,description,price,purchase_price,colors,stock,is_active,created_at,product_images(id,storage_path,alt_text,sort_order)').order('created_at',{ascending:false});
 if(error)throw error;products=data||[];
 if(!products.length){$('products').innerHTML='<div class="empty">هنوز محصولی ثبت نشده است.</div>';return;}
 $('products').innerHTML=products.map(p=>{
 const first=(p.product_images||[]).slice().sort((a,b)=>a.sort_order-b.sort_order)[0];
 const cat=categories.find(c=>c.id===p.category_id);
-return '<article class="product-row"><img class="thumb" src="'+escapeHtml(first?imageUrl(first.storage_path):'')+'" alt=""><div><h3>'+escapeHtml(p.name)+'</h3><p>'+escapeHtml(cat?cat.name:'')+' · '+money(p.price)+' · موجودی: '+Number(p.stock||0)+'</p><span class="pill '+(p.is_active?'':'off')+'">'+(p.is_active?'نمایش در سایت':'غیرفعال')+'</span>'+(Number(p.stock)>0&&Number(p.stock)<=2?'<span class="pill low">⚠ موجودی کم</span>':'')+'</div><div class="actions"><button type="button" class="secondary" data-edit="'+p.id+'">ویرایش</button><button type="button" class="'+(p.is_active?'danger':'light')+'" data-toggle="'+p.id+'">'+(p.is_active?'غیرفعال‌کردن':'فعال‌کردن')+'</button></div></article>';
+return '<article class="product-row"><img class="thumb" src="'+escapeHtml(first?imageUrl(first.storage_path):'')+'" alt=""><div><h3>'+escapeHtml(p.name)+'</h3><p>'+escapeHtml(cat?cat.name:'')+' · فروش: '+money(p.price)+' · خرید: '+(p.purchase_price==null?'ثبت نشده':money(p.purchase_price))+' · موجودی: '+Number(p.stock||0)+'</p><span class="pill '+(p.is_active?'':'off')+'">'+(p.is_active?'نمایش در سایت':'غیرفعال')+'</span>'+(Number(p.stock)>0&&Number(p.stock)<=2?'<span class="pill low">⚠ موجودی کم</span>':'')+'</div><div class="actions"><button type="button" class="secondary" data-edit="'+p.id+'">ویرایش</button><button type="button" class="'+(p.is_active?'danger':'light')+'" data-toggle="'+p.id+'">'+(p.is_active?'غیرفعال‌کردن':'فعال‌کردن')+'</button></div></article>';
 }).join('');
 }
 const SALES_STATUSES=['confirmed','preparing','sent','completed'];
@@ -110,6 +112,11 @@ function renderSalesReport(){
 const periodOrders=getSalesPeriodOrders();
 const accepted=periodOrders.filter(o=>SALES_STATUSES.includes(o.status));
 const revenue=accepted.reduce((sum,o)=>sum+(Number(o.total)||0),0);
+const costById=new Map(products.map(p=>[String(p.id),p.purchase_price==null?null:Number(p.purchase_price)]));
+const costByName=new Map(products.map(p=>[String(p.name),p.purchase_price==null?null:Number(p.purchase_price)]));
+let costTotal=0,missingCostUnits=0;
+accepted.forEach(o=>(Array.isArray(o.items)?o.items:[]).forEach(it=>{const qty=Math.max(0,Number(it.qty)||1);const key=String(it.product_id||'');const name=String(it.name||'');const cost=key&&costById.has(key)?costById.get(key):costByName.get(name);if(cost==null||!Number.isFinite(cost)){missingCostUnits+=qty;}else{costTotal+=cost*qty;}}));
+const estimatedProfit=revenue-costTotal;
 const cancelled=periodOrders.filter(o=>o.status==='cancelled').length;
 const sold={};
 accepted.forEach(o=>(Array.isArray(o.items)?o.items:[]).forEach(it=>{
@@ -121,8 +128,11 @@ $('salesReport').innerHTML=[
 ['کل سفارش‌ها',periodOrders.length],
 ['سفارش‌های غیرلغوشده',periodOrders.filter(o=>o.status!=='cancelled').length],
 ['سفارش‌های لغوشده',cancelled],
-['مبلغ فروش تأییدشده',money(revenue)]
+['مبلغ فروش تأییدشده',money(revenue)],
+['هزینه خرید کالاهای فروخته‌شده',money(costTotal)],
+['سود برآوردی',money(estimatedProfit)]
 ].map(x=>'<div style="background:#fbf7f2;border:1px solid var(--line);border-radius:16px;padding:14px"><div class="hint">'+x[0]+'</div><strong style="font-size:1.15rem">'+(typeof x[1]==='number'?new Intl.NumberFormat('fa-IR').format(x[1]):x[1])+'</strong></div>').join('');
+$('profitNote').textContent=missingCostUnits?'برای '+new Intl.NumberFormat('fa-IR').format(missingCostUnits)+' عدد کالا هنوز قیمت خرید ثبت نشده؛ سود نهایی پس از تکمیل قیمت خرید همه محصولات دقیق‌تر می‌شود.':'قیمت خرید همه کالاهای این گزارش ثبت شده است.';
 $('bestSellers').innerHTML='<h3 style="font-size:1rem;margin:0 0 10px">پرفروش‌ترین مدل‌ها</h3>'+(ranking.length?'<div class="product-list">'+ranking.slice(0,5).map((p,i)=>'<div style="display:flex;justify-content:space-between;gap:12px;padding:10px 12px;border:1px solid var(--line);border-radius:12px"><span>'+(i+1)+'. '+escapeHtml(p.name)+'</span><strong>'+new Intl.NumberFormat('fa-IR').format(p.qty)+' عدد</strong></div>').join('')+'</div>':'<div class="empty">در این بازه سفارش تأییدشده‌ای برای رتبه‌بندی مدل‌ها وجود ندارد.</div>');
 }
 function renderOrders(){
@@ -145,7 +155,7 @@ $('productForm').reset();$('productId').value='';$('formTitle').textContent='ا�
 }
 function editProduct(id){
 const p=products.find(x=>x.id===id);if(!p)return;
-$('productId').value=p.id;$('name').value=p.name;$('category').value=p.category_id;$('description').value=p.description||'';$('colors').value=Array.isArray(p.colors)?p.colors.join('، '):'';$('price').value=String(p.price);$('stock').value=String(Number(p.stock)||0);
+$('productId').value=p.id;$('name').value=p.name;$('category').value=p.category_id;$('description').value=p.description||'';$('colors').value=Array.isArray(p.colors)?p.colors.join('، '):'';$('price').value=String(p.price);$('purchasePrice').value=p.purchase_price==null?'':String(p.purchase_price);$('stock').value=String(Number(p.stock)||0);
 $('formTitle').textContent='ویرایش محصول';$('saveButton').textContent='ذخیره تغییرات';$('cancelEdit').classList.remove('hidden');
 $('photoHint').textContent='برای افزودن عکس‌های بیشتر، عکس جدید انتخاب کن؛ عکس‌های فعلی حفظ می‌شوند.';
 window.scrollTo({top:0,behavior:'smooth'});
@@ -175,7 +185,8 @@ e.preventDefault();const button=$('saveButton');button.disabled=true;
 try{
 const id=$('productId').value;const price=Number(digits($('price').value));if(!price||price<1)throw new Error('قیمت را به تومان و به‌صورت عدد وارد کن.');
 const stockValue=$('stock').value.trim();const stock=Number(stockValue);if(stockValue===''||!Number.isInteger(stock)||stock<0)throw new Error('موجودی باید یک عدد صحیح و صفر یا بیشتر باشد.');
-const payload={category_id:$('category').value,name:$('name').value.trim(),description:$('description').value.trim(),colors:$('colors').value.split(/[,،؛;]/).map(x=>x.trim()).filter(Boolean),price:price,stock:stock,is_active:true};
+const purchaseRaw=digits($('purchasePrice').value);const purchasePrice=purchaseRaw===''?null:Number(purchaseRaw);if(purchasePrice!==null&&(!Number.isFinite(purchasePrice)||purchasePrice<0))throw new Error('قیمت خرید باید عددی معتبر و صفر یا بیشتر باشد.');
+const payload={category_id:$('category').value,name:$('name').value.trim(),description:$('description').value.trim(),colors:$('colors').value.split(/[,،؛;]/).map(x=>x.trim()).filter(Boolean),price:price,purchase_price:purchasePrice,stock:stock,is_active:true};
 let productId=id;
 if(id){
 const {error}=await client.from('products').update(payload).eq('id',id);if(error)throw error;
