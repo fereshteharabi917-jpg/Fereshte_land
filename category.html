@@ -12,7 +12,9 @@
 *{box-sizing:border-box}body{margin:0;background:var(--cream);color:var(--ink);font-family:Vazirmatn,Tahoma,sans-serif;line-height:1.9}a{color:inherit;text-decoration:none}.wrap{width:min(1100px,91%);margin:auto}
 header{background:#fbf7f2ed;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:2;backdrop-filter:blur(14px)}nav{min-height:74px;display:flex;align-items:center;justify-content:space-between;gap:15px}.brand{font-size:1.4rem;font-weight:900;color:var(--dark)}.back{color:var(--dark);font-weight:700;font-size:.9rem}
 .intro{text-align:center;padding:45px 0 25px}.kicker{color:var(--dark);font-size:.78rem;font-weight:800}.intro h1{font-size:clamp(1.8rem,4vw,2.7rem);margin:5px 0}.intro p{margin:0;color:var(--muted);font-size:.92rem}
-.gallery{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;padding:20px 0 70px}.item{background:var(--paper);border:1px solid var(--line);border-radius:20px;overflow:hidden}.photos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;padding:7px}.photos img{width:100%;height:220px;object-fit:cover;border-radius:12px}.info{padding:14px 17px}.info h2{font-size:1rem;margin:0}.info p{font-size:.85rem;color:var(--muted);margin:7px 0 0}.price{font-weight:900;color:var(--dark);font-size:1rem;margin-top:10px}
+.gallery{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;padding:20px 0 70px}.item{background:var(--paper);border:1px solid var(--line);border-radius:20px;overflow:hidden}.photos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;padding:7px}.photos img{width:100%;height:220px;object-fit:cover;border-radius:12px}.photos img{cursor:zoom-in;transition:transform .2s}.photos img:active{transform:scale(.98)}
+.lightbox{position:fixed;inset:0;background:rgba(35,25,24,.92);z-index:20;display:none;align-items:center;justify-content:center;padding:24px}.lightbox.open{display:flex}.lightbox img{display:block;max-width:min(100%,1000px);max-height:85vh;object-fit:contain;border-radius:12px;box-shadow:0 12px 50px #0006}.lightbox-close{position:absolute;top:16px;left:18px;width:44px;height:44px;border:0;border-radius:50%;background:#fff;color:#342b29;font-size:28px;cursor:pointer;line-height:1}.lightbox-hint{position:absolute;bottom:14px;color:#fff;font-size:.82rem;text-align:center}
+.info{padding:14px 17px}.info h2{font-size:1rem;margin:0}.info p{font-size:.85rem;color:var(--muted);margin:7px 0 0}.price{font-weight:900;color:var(--dark);font-size:1rem;margin-top:10px}
 .empty{max-width:620px;margin:18px auto 70px;background:var(--paper);border:1px dashed #d9b8ad;border-radius:22px;padding:30px;text-align:center}.empty .heart{font-size:2rem;color:var(--rose)}.empty h2{font-size:1.15rem;margin:5px 0}.empty p{color:var(--muted);font-size:.88rem;margin:0}
 footer{text-align:center;background:#473a37;color:#f7ece6;padding:22px;font-size:.82rem}
 @media(max-width:700px){.gallery{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.photos img{height:180px}.intro{padding-top:32px}}
@@ -21,11 +23,17 @@ footer{text-align:center;background:#473a37;color:#f7ece6;padding:22px;font-size
 <body><header><div class="wrap"><nav><a class="brand" href="index.html">فرشته‌لند ✦</a><a class="back" href="index.html">بازگشت به صفحه اصلی ←</a></nav></div></header>
 <main class="wrap"><section class="intro"><span class="kicker">FERESHTE LAND COLLECTION</span><h1 id="heading">دسته‌بندی کیف‌ها</h1><p id="subtitle">مدل‌های این مجموعه را ببین.</p></section><section id="gallery" class="gallery" aria-live="polite"></section><section id="empty" class="empty" hidden><div class="heart">♡</div><h2>این مجموعه در حال آماده‌سازی است</h2><p>به‌محض اضافه‌شدن مدل‌ها، عکس‌هایشان در همین صفحه نمایش داده می‌شود.</p></section></main>
 <footer>© فرشته‌لند</footer>
+<div id="lightbox" class="lightbox" role="dialog" aria-modal="true" aria-label="نمایش بزرگ عکس" aria-hidden="true"><button class="lightbox-close" type="button" aria-label="بستن">×</button><img id="lightbox-image" alt=""><div class="lightbox-hint">برای بستن، روی × یا فضای تیره بزنید</div></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="supabase-config.js"></script>
 <script>
 (function(){
 const params=new URLSearchParams(location.search),key=params.get('cat');
 const heading=document.getElementById('heading'),subtitle=document.getElementById('subtitle'),gallery=document.getElementById('gallery'),empty=document.getElementById('empty');
+const lightbox=document.getElementById('lightbox'),lightboxImage=document.getElementById('lightbox-image');
+function closeLightbox(){lightbox.classList.remove('open');lightbox.setAttribute('aria-hidden','true');lightboxImage.removeAttribute('src');}
+lightbox.addEventListener('click',e=>{if(e.target===lightbox||e.target.closest('.lightbox-close'))closeLightbox();});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeLightbox();});
+gallery.addEventListener('click',e=>{const img=e.target.closest('.photos img');if(!img)return;lightboxImage.src=img.src;lightboxImage.alt=img.alt;lightbox.classList.add('open');lightbox.setAttribute('aria-hidden','false');});
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function showEmpty(title,desc){heading.textContent=title;subtitle.textContent=desc;empty.hidden=false;}
 function photoUrl(path,client){if(!path)return '';if(/^https?:\/\//i.test(path))return path;return client.storage.from('product-images').getPublicUrl(path).data.publicUrl;}
