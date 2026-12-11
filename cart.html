@@ -64,6 +64,8 @@ async function submitOrder(channel,url){
   try{await navigator.clipboard.writeText(message);copyButton.textContent='متن سفارش کپی شد';}catch(e){box.focus();box.select();copyButton.textContent='متن را کپی کن';}
   if(channel==='واتساپ'){const wa='https://wa.me/989023496805?text='+encodeURIComponent(message);if(tab)tab.location.href=wa;else window.location.href=wa;}
   else {if(tab)tab.location.href=url;else window.location.href=url;}
+  save([]);
+  content.innerHTML='<section class="empty"><div class="heart">✓</div><h2>سفارش شما ثبت شد</h2><p>محصولات از سبد خرید حذف شدند. متن سفارش برای ارسال آماده و کپی شده است؛ اگر پیام‌رسان باز نشد، متن را از حافظه گوشی جای‌گذاری کنید.</p><a class="shop" href="track-order.html">پیگیری سفارش</a><p><a href="index.html#collection">بازگشت به فروشگاه</a></p></section>';
  }catch(err){if(tab)tab.close();alert('ثبت سفارش انجام نشد: '+(err.message||'خطای نامشخص')+'\nلطفاً دوباره تلاش کن.');}
  finally{buttons.forEach(b=>b.disabled=false);}
 }
