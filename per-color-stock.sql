@@ -79,6 +79,17 @@ begin
         raise exception 'شناسه محصول در یکی از اقلام سفارش موجود نیست؛ موجودی تغییر نکرد.';
       end if;
 
+      -- Serialize stock changes for this product, including different colors.
+      perform 1
+      from public.products
+      where id = v_product_id
+      for update;
+
+      if not found then
+        raise exception 'محصول سفارش دیگر وجود ندارد؛ موجودی تغییر نکرد.';
+      end if;
+
+      -- The conditional UPDATE is atomic: concurrent orders cannot oversell.
       update public.product_color_stock
       set stock = stock - v_qty, updated_at = now()
       where product_id = v_product_id
@@ -114,6 +125,16 @@ begin
 
       if v_product_id is null then
         raise exception 'شناسه محصول در یکی از اقلام سفارش موجود نیست؛ موجودی بازگردانده نشد.';
+      end if;
+
+      -- Use the same per-product lock for restorations.
+      perform 1
+      from public.products
+      where id = v_product_id
+      for update;
+
+      if not found then
+        raise exception 'محصول سفارش دیگر وجود ندارد؛ موجودی بازگردانده نشد.';
       end if;
 
       insert into public.product_color_stock (product_id, color, stock, updated_at)
