@@ -51,6 +51,12 @@
 <div class="actions" style="justify-content:space-between"><h2>محصولات ثبت‌شده</h2><button id="refresh" type="button" class="light">به‌روزرسانی فهرست</button></div>
 <div id="products" class="product-list"><div class="empty">در حال دریافت محصولات…</div></div>
 </section>
+<section class="card">
+<div class="actions" style="justify-content:space-between"><h2>سفارش‌های مشتریان</h2><button id="refreshOrders" type="button" class="light">به‌روزرسانی سفارش‌ها</button></div>
+<div class="hint">سفارش‌هایی که مشتری از طریق سبد خرید ثبت می‌کند در این بخش نمایش داده می‌شوند.</div>
+<div id="orders" class="product-list"><div class="empty">در حال دریافت سفارش‌ها…</div></div>
+</section>
+</section>
 </section>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -81,6 +87,18 @@ $('products').innerHTML=products.map(p=>{
 const first=(p.product_images||[]).slice().sort((a,b)=>a.sort_order-b.sort_order)[0];
 const cat=categories.find(c=>c.id===p.category_id);
 return '<article class="product-row"><img class="thumb" src="'+escapeHtml(first?imageUrl(first.storage_path):'')+'" alt=""><div><h3>'+escapeHtml(p.name)+'</h3><p>'+escapeHtml(cat?cat.name:'')+' · '+money(p.price)+' · موجودی: '+Number(p.stock||0)+'</p><span class="pill '+(p.is_active?'':'off')+'">'+(p.is_active?'نمایش در سایت':'غیرفعال')+'</span>'+(Number(p.stock)>0&&Number(p.stock)<=2?'<span class="pill low">⚠ موجودی کم</span>':'')+'</div><div class="actions"><button type="button" class="secondary" data-edit="'+p.id+'">ویرایش</button><button type="button" class="'+(p.is_active?'danger':'light')+'" data-toggle="'+p.id+'">'+(p.is_active?'غیرفعال‌کردن':'فعال‌کردن')+'</button></div></article>';
+}).join('');
+}
+async function loadOrders(){
+$('orders').innerHTML='<div class="empty">در حال دریافت سفارش‌ها…</div>';
+const {data,error}=await client.from('orders').select('id,created_at,customer_name,phone,items,total,status,channel').order('created_at',{ascending:false}).limit(100);
+if(error)throw error;
+if(!data||!data.length){$('orders').innerHTML='<div class="empty">هنوز سفارشی ثبت نشده است.</div>';return;}
+const statuses=[['new','جدید'],['confirmed','تأییدشده'],['preparing','در حال آماده‌سازی'],['sent','ارسال‌شده'],['completed','تکمیل‌شده'],['cancelled','لغوشده']];
+$('orders').innerHTML=data.map(o=>{
+const lines=Array.isArray(o.items)?o.items.map(it=>escapeHtml(it.name||'محصول')+(it.color?' · رنگ '+escapeHtml(it.color):'')+' × '+Number(it.qty||1)).join('<br>'):'';
+const date=new Date(o.created_at).toLocaleString('fa-IR');
+return '<article class="product-row" style="grid-template-columns:1fr"><div><h3>سفارش #'+escapeHtml(String(o.id).slice(0,8))+' · '+escapeHtml(o.customer_name||'')+'</h3><p>'+escapeHtml(o.phone||'')+' · '+date+' · روش: '+escapeHtml(o.channel||'')+'</p><p>'+lines+'</p><p><strong>مبلغ کل: '+money(o.total)+'</strong></p><div class="actions"><select data-order-status="'+o.id+'" aria-label="وضعیت سفارش" style="font:inherit;border:1px solid var(--line);border-radius:12px;padding:8px;background:#fff">'+statuses.map(s=>'<option value="'+s[0]+'" '+(o.status===s[0]?'selected':'')+'>'+s[1]+'</option>').join('')+'</select><button type="button" data-save-order="'+o.id+'">ثبت وضعیت</button></div></div></article>';
 }).join('');
 }
 function resetForm(){
@@ -142,11 +160,13 @@ if(error)status('تغییر وضعیت انجام نشد: '+error.message,'error
 });
 $('resetForm').addEventListener('click',resetForm);$('cancelEdit').addEventListener('click',resetForm);
 $('refresh').addEventListener('click',async()=>{try{await loadProducts();status('فهرست به‌روز شد.','ok');}catch(e){status(e.message,'error');}});
+$('refreshOrders').addEventListener('click',async()=>{try{await loadOrders();status('فهرست سفارش‌ها به‌روز شد.','ok');}catch(e){status('دریافت سفارش‌ها انجام نشد: '+e.message,'error');}});
+$('orders').addEventListener('click',async e=>{const btn=e.target.closest('[data-save-order]');if(!btn)return;const id=btn.dataset.saveOrder;const select=$('orders').querySelector('[data-order-status="'+id+'"]');if(!select)return;btn.disabled=true;const {error}=await client.from('orders').update({status:select.value}).eq('id',id);btn.disabled=false;if(error){status('ثبت وضعیت سفارش انجام نشد: '+error.message,'error');return;}status('وضعیت سفارش به‌روزرسانی شد.','ok');await loadOrders();});
 async function startApp(){
 const {data:{session}}=await client.auth.getSession();
 if(!session){showLogin();status('برای مدیریت محصولات وارد حساب مدیر شو.');return;}
 showApp();status('در حال دریافت اطلاعات فروشگاه…');
-try{await loadCategories();await loadProducts();status('پنل مدیریت آماده است.','ok');}
+try{await loadCategories();await loadProducts();await loadOrders();status('پنل مدیریت آماده است.','ok');}
 catch(e){status('خطا در دریافت اطلاعات: '+e.message,'error');}
 }
 if(!window.supabase||!window.SUPABASE_URL||!window.SUPABASE_PUBLISHABLE_KEY||window.SUPABASE_PUBLISHABLE_KEY.includes('PASTE_')){
