@@ -30,10 +30,10 @@ footer{text-align:center;background:#473a37;color:#f7ece6;padding:22px;font-size
 const params=new URLSearchParams(location.search),key=params.get('cat');
 const heading=document.getElementById('heading'),subtitle=document.getElementById('subtitle'),gallery=document.getElementById('gallery'),empty=document.getElementById('empty');
 const lightbox=document.getElementById('lightbox'),lightboxImage=document.getElementById('lightbox-image');
-function closeLightbox(){lightbox.classList.remove('open');lightbox.setAttribute('aria-hidden','true');lightboxImage.removeAttribute('src');}
+function closeLightbox(){lightbox.classList.remove('open');lightbox.setAttribute('aria-hidden','true');lightboxImage.removeAttribute('src');}\nwindow.openProductPhoto=function(src,alt){lightboxImage.src=src;lightboxImage.alt=alt||'تصویر کیف';lightbox.classList.add('open');lightbox.setAttribute('aria-hidden','false');};
 lightbox.addEventListener('click',e=>{if(e.target===lightbox||e.target.closest('.lightbox-close'))closeLightbox();});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeLightbox();});
-gallery.addEventListener('click',e=>{const img=e.target.closest('.photos img');if(!img)return;lightboxImage.src=img.src;lightboxImage.alt=img.alt;lightbox.classList.add('open');lightbox.setAttribute('aria-hidden','false');});
+gallery.addEventListener('click',e=>{const img=e.target.closest('.photos img');if(!img)return;e.preventDefault();window.openProductPhoto(img.currentSrc||img.src,img.alt);});
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function showEmpty(title,desc){heading.textContent=title;subtitle.textContent=desc;empty.hidden=false;}
 function photoUrl(path,client){if(!path)return '';if(/^https?:\/\//i.test(path))return path;return client.storage.from('product-images').getPublicUrl(path).data.publicUrl;}
@@ -48,7 +48,7 @@ if(error)throw error;
 if(!items||!items.length){showEmpty('این مجموعه در حال آماده‌سازی است','به‌محض اضافه‌شدن مدل‌ها، عکس‌هایشان در همین صفحه نمایش داده می‌شود.');return;}
 gallery.innerHTML=items.map(item=>{
 const pics=(item.product_images||[]).slice().sort((a,b)=>a.sort_order-b.sort_order);
-const images=pics.map((p,i)=>'<img loading="lazy" src="'+esc(photoUrl(p.storage_path,client))+'" alt="'+esc(p.alt_text||item.name)+' - تصویر '+(i+1)+'">').join('');
+const images=pics.map((p,i)=>'<img loading="lazy" role="button" tabindex="0" onclick="window.openProductPhoto(this.currentSrc||this.src,this.alt)" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();window.openProductPhoto(this.currentSrc||this.src,this.alt)}" src="'+esc(photoUrl(p.storage_path,client))+'" alt="'+esc(p.alt_text||item.name)+' - تصویر '+(i+1)+'">').join('');
 return '<article class="item"><div class="photos">'+images+'</div><div class="info"><h2>'+esc(item.name)+'</h2><p>'+esc(item.description||'')+'</p><div class="price">'+new Intl.NumberFormat('fa-IR').format(Number(item.price)||0)+' تومان</div></div></article>';
 }).join('');
 }
