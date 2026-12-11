@@ -39,7 +39,7 @@ begin
 
   select count(*) into v_count
   from public.orders o
-  where left(o.id::text, length(v_code)) = v_code
+  where left(replace(o.id::text, '-', ''), length(v_code)) = v_code
     and regexp_replace(
       translate(
         coalesce(o.phone, ''),
@@ -62,7 +62,7 @@ begin
     o.total,
     coalesce(o.items, '[]'::jsonb)
   from public.orders o
-  where left(o.id::text, length(v_code)) = v_code
+  where left(replace(o.id::text, '-', ''), length(v_code)) = v_code
     and regexp_replace(
       translate(
         coalesce(o.phone, ''),
