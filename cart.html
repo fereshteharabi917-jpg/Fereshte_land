@@ -2,6 +2,9 @@
 <html lang="fa" dir="rtl">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
 <meta name="theme-color" content="#fbf7f2">
 <title>سبد خرید | فرشته‌لند</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -57,7 +60,7 @@ async function submitOrder(channel,url){
   const orderId=crypto.randomUUID();
   const {error}=await client.from('orders').insert({id:orderId,customer_name:customerName,phone:phone,items:items,total:total,status:'new',channel:channel});
   if(error)throw error;
-  const code=orderId.replace(/-/g,'').slice(0,12);
+  const code=orderId.split('-').join('').substring(0,12);
   const lines=items.map((p,i)=>(i+1)+') '+p.name+(p.color?' | رنگ: '+p.color:'')+' | تعداد: '+p.qty+' | '+fmt(p.line_total)).join('\n');
   const message='سلام فرشته‌لند، سفارش من با کد '+code+' ثبت شد.\nنام: '+customerName+'\nشماره تماس: '+phone+'\n\n'+lines+'\n\nجمع کل کالاها: '+fmt(total)+'\nلطفاً موجودی و هزینه ارسال را تأیید کنید.';
   showMessage(message);
