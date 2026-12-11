@@ -21,14 +21,16 @@ footer{text-align:center;background:#473a37;color:#f7ece6;padding:22px;font-size
 @media(max-width:420px){.gallery{grid-template-columns:1fr}.photos img{height:260px}}
 .floating-cart{position:fixed;left:12px;right:auto;top:12px;bottom:auto;z-index:50;width:60px;height:60px;border-radius:50%;display:grid;place-items:center;background:#965d63;color:#fff;box-shadow:0 7px 24px #49302d45;border:2px solid #fff8;transition:transform .2s}.floating-cart:hover{transform:translateY(-3px)}.floating-cart svg{width:27px;height:27px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}.floating-cart-count{position:absolute;top:-4px;left:-4px;min-width:23px;height:23px;padding:0 5px;border-radius:20px;background:#d7ad75;color:#342b29;border:2px solid #fff;font:800 12px/19px Vazirmatn,Tahoma,sans-serif;text-align:center}.floating-cart-count[hidden]{display:none}@media(max-width:600px){.floating-cart{width:56px;height:56px;left:12px;right:auto;top:12px;bottom:auto}}</style></head>
 <body><header><div class="wrap"><nav><a class="brand" href="index.html">فرشته‌لند ✦</a><div style="display:flex;align-items:center;gap:14px"><a class="cart-link" href="cart.html">سبد خرید 🛍️</a><a class="back" href="index.html">بازگشت به صفحه اصلی ←</a></div></nav></div></header>
-<main class="wrap"><section class="intro"><span class="kicker">FERESHTE LAND COLLECTION</span><h1 id="heading">دسته‌بندی کیف‌ها</h1><p id="subtitle">مدل‌های این مجموعه را ببین.</p></section><section id="gallery" class="gallery" aria-live="polite"></section><section id="empty" class="empty" hidden><div class="heart">♡</div><h2>این مجموعه در حال آماده‌سازی است</h2><p>به‌محض اضافه‌شدن مدل‌ها، عکس‌هایشان در همین صفحه نمایش داده می‌شود.</p></section></main>
+<main class="wrap"><section class="intro"><span class="kicker">FERESHTE LAND COLLECTION</span><h1 id="heading">دسته‌بندی کیف‌ها</h1><p id="subtitle">مدل‌های این مجموعه را ببین.</p><form id="categorySearchForm" style="display:flex;gap:8px;max-width:560px;margin:18px auto 0"><input id="categorySearchInput" type="search" aria-label="جست‌وجوی کیف" placeholder="جست‌وجو در همه مدل‌های فرشته‌لند..." style="flex:1;min-width:0;border:1px solid var(--line);border-radius:999px;background:#fff;padding:11px 16px;font:inherit;color:var(--ink)"><button type="submit" class="add-cart" style="width:auto;margin:0;padding:9px 18px">جست‌وجو</button></form></section><section id="gallery" class="gallery" aria-live="polite"></section><section id="empty" class="empty" hidden><div class="heart">♡</div><h2>این مجموعه در حال آماده‌سازی است</h2><p>به‌محض اضافه‌شدن مدل‌ها، عکس‌هایشان در همین صفحه نمایش داده می‌شود.</p></section></main>
 <footer>© فرشته‌لند</footer>
 <div id="lightbox" class="lightbox" role="dialog" aria-modal="true" aria-label="نمایش بزرگ عکس" aria-hidden="true"><button class="lightbox-close" type="button" aria-label="بستن">×</button><img id="lightbox-image" alt=""><div class="lightbox-hint">برای بستن، روی × یا فضای تیره بزنید</div></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="supabase-config.js"></script>
 <script>
 (function(){
-const params=new URLSearchParams(location.search),key=params.get('cat');
-const heading=document.getElementById('heading'),subtitle=document.getElementById('subtitle'),gallery=document.getElementById('gallery'),empty=document.getElementById('empty');
+const params=new URLSearchParams(location.search),key=params.get('cat'),searchTerm=(params.get('search')||'').trim();
+const heading=document.getElementById('heading'),subtitle=document.getElementById('subtitle'),gallery=document.getElementById('gallery'),empty=document.getElementById('empty'),searchInput=document.getElementById('categorySearchInput');
+if(searchInput)searchInput.value=searchTerm;
+document.getElementById('categorySearchForm').addEventListener('submit',e=>{e.preventDefault();const q=searchInput.value.trim();if(q)location.href='category.html?search='+encodeURIComponent(q);else location.href='category.html';});
 const lightbox=document.getElementById('lightbox'),lightboxImage=document.getElementById('lightbox-image');
 function closeLightbox(){lightbox.classList.remove('open');lightbox.setAttribute('aria-hidden','true');lightboxImage.removeAttribute('src');}
 window.openProductPhoto=function(src,alt){lightboxImage.src=src;lightboxImage.alt=alt||'تصویر کیف';lightbox.classList.add('open');lightbox.setAttribute('aria-hidden','false');};
@@ -42,16 +44,19 @@ function photoUrl(path,client){if(!path)return '';if(/^https?:\/\//i.test(path))
 async function run(){
 if(!window.supabase||!window.SUPABASE_PUBLISHABLE_KEY||window.SUPABASE_PUBLISHABLE_KEY.includes('PASTE_'))throw new Error('config');
 const client=window.supabase.createClient(window.SUPABASE_URL,window.SUPABASE_PUBLISHABLE_KEY);
-const {data:cat,error:catError}=await client.from('categories').select('id,name,description').eq('id',key).maybeSingle();
-if(catError)throw catError;if(!cat){showEmpty('دسته‌بندی پیدا نشد','از صفحه اصلی یکی از دسته‌ها را انتخاب کن.');return;}
-document.title=cat.name+' | فرشته‌لند';heading.textContent=cat.name;subtitle.textContent=cat.description||'مدل‌های این مجموعه را ببین.';
-const {data:items,error}=await client.from('products').select('id,name,description,price,colors,stock').eq('category_id',key).eq('is_active',true).order('created_at',{ascending:false});
+let cat=null;
+if(!searchTerm){const {data,error}=await client.from('categories').select('id,name,description').eq('id',key).maybeSingle();if(error)throw error;cat=data;if(!cat){showEmpty('دسته‌بندی پیدا نشد','از صفحه اصلی یکی از دسته‌ها را انتخاب کن.');return;}document.title=cat.name+' | فرشته‌لند';heading.textContent=cat.name;subtitle.textContent=cat.description||'مدل‌های این مجموعه را ببین.';}
+else{document.title='نتایج جست‌وجو | فرشته‌لند';heading.textContent='نتایج جست‌وجو';subtitle.textContent='نتایج برای: '+searchTerm;}
+let query=client.from('products').select('id,name,description,price,colors,stock,category_id').eq('is_active',true).order('created_at',{ascending:false});
+if(!searchTerm)query=query.eq('category_id',key);
+const {data:items,error}=await query;
 if(error)throw error;
-if(!items||!items.length){showEmpty('هنوز محصول فعالی در این دسته نیست','اگر محصول را در پنل ثبت کرده‌ای، وضعیت فعال‌بودن و دسته‌بندی آن را بررسی می‌کنیم.');return;}
-const ids=items.map(item=>item.id);
+const matched=searchTerm?items.filter(item=>(String(item.name||'')+' '+String(item.description||'')).toLocaleLowerCase('fa-IR').includes(searchTerm.toLocaleLowerCase('fa-IR'))):items;
+if(!matched||!matched.length){showEmpty(searchTerm?'محصولی با این عبارت پیدا نشد':'هنوز محصول فعالی در این دسته نیست',searchTerm?'نام یا ویژگی دیگری را امتحان کن.':'اگر محصول را در پنل ثبت کرده‌ای، وضعیت فعال‌بودن و دسته‌بندی آن را بررسی می‌کنیم.');return;}
+const ids=matched.map(item=>item.id);
 const {data:allPics,error:picError}=await client.from('product_images').select('product_id,storage_path,alt_text,sort_order').in('product_id',ids).order('sort_order',{ascending:true});
 if(picError)throw picError;
-gallery.innerHTML=items.map(item=>{
+gallery.innerHTML=matched.map(item=>{
 const pics=(allPics||[]).filter(p=>p.product_id===item.id);
 const images=pics.map((p,i)=>'<img loading="lazy" role="button" tabindex="0" onclick="window.openProductPhoto(this.currentSrc||this.src,this.alt)" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();window.openProductPhoto(this.currentSrc||this.src,this.alt)}" src="'+esc(photoUrl(p.storage_path,client))+'" alt="'+esc(p.alt_text||item.name)+' - تصویر '+(i+1)+'">').join('');
 const firstPic=pics[0];const cover=firstPic?photoUrl(firstPic.storage_path,client):'';const stock=Math.max(0,Number(item.stock)||0);const cartProduct=encodeURIComponent(JSON.stringify({id:item.id,name:item.name,price:Number(item.price)||0,image:cover,stock:stock}));const colors=Array.isArray(item.colors)?item.colors.filter(Boolean):[];const colorControl=colors.length?'<div class="color-field"><label for="color-'+esc(item.id)+'">رنگ موردنظر</label><select class="color-select" id="color-'+esc(item.id)+'" data-color-select required><option value="">انتخاب رنگ</option>'+colors.map(color=>'<option value="'+esc(color)+'">'+esc(color)+'</option>').join('')+'</select></div>':'';const stockLabel=stock>0?'<p class="stock-note">موجودی: '+new Intl.NumberFormat('fa-IR').format(stock)+' عدد</p>':'<p class="stock-note" style="color:#a64d4d;font-weight:800">ناموجود</p>';
