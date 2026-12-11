@@ -29,12 +29,13 @@ const content=document.getElementById('content');
 const fmt=n=>new Intl.NumberFormat('fa-IR').format(n||0)+' تومان';
 const read=()=>{try{return JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){return []}};
 const save=cart=>localStorage.setItem(KEY,JSON.stringify(cart));
+const cartKey=p=>String(p.id)+'::'+String(p.color||'');
 function render(){
 const cart=read();
 if(!cart.length){content.innerHTML='<section class="empty"><div class="heart">♡</div><h2>سبد خریدت هنوز خالی است</h2><p>از دسته‌بندی‌ها مدل موردعلاقه‌ات را انتخاب کن.</p><a class="shop" href="index.html#collection">دیدن دسته‌بندی‌ها</a></section>';return;}
 const total=cart.reduce((sum,p)=>sum+(Number(p.price)||0)*(Number(p.qty)||1),0);
-content.innerHTML='<section class="cart-list">'+cart.map(p=>'<article class="cart-item"><img src="'+String(p.image||'').replace(/["<>]/g,'')+'" alt=""><div><h2>'+escapeHtml(p.name)+'</h2><div class="unit">'+fmt(Number(p.price)||0)+'</div><div class="qty"><button type="button" data-minus="'+escapeHtml(p.id)+'" aria-label="کم کردن">−</button><span>'+Number(p.qty||1)+'</span><button type="button" data-plus="'+escapeHtml(p.id)+'" aria-label="زیاد کردن">+</button></div><div class="line-total">'+fmt((Number(p.price)||0)*(Number(p.qty)||1))+'</div></div><button type="button" class="remove" data-remove="'+escapeHtml(p.id)+'">حذف</button></article>').join('')+'</section><section class="summary"><div class="summary-row"><span>جمع کل کالاها</span><strong>'+fmt(total)+'</strong></div><p class="note">هزینه ارسال و تأیید موجودی هنگام هماهنگی با شما اعلام می‌شود. روش پیام‌رسان دلخواهت را انتخاب کن:</p><div class="channels"><button type="button" class="channel whatsapp" id="send-whatsapp">واتساپ</button><button type="button" class="channel bale" id="send-bale">بله</button><button type="button" class="channel eitaa" id="send-eitaa">ایتا</button></div><textarea class="order-message" id="order-message" readonly aria-label="متن سفارش"></textarea><button type="button" class="copy-message" id="copy-message">کپی متن سفارش</button></section>';
-const lines=cart.map((p,i)=>(i+1)+') '+p.name+' | تعداد: '+p.qty+' | '+fmt(Number(p.price)*Number(p.qty))).join('\\n');
+content.innerHTML='<section class="cart-list">'+cart.map(p=>{const k=encodeURIComponent(cartKey(p));return '<article class="cart-item"><img src="'+String(p.image||'').replace(/["<>]/g,'')+'" alt=""><div><h2>'+escapeHtml(p.name)+'</h2>'+(p.color?'<div class="unit">رنگ: '+escapeHtml(p.color)+'</div>':'')+'<div class="unit">'+fmt(Number(p.price)||0)+'</div><div class="qty"><button type="button" data-minus="'+k+'" aria-label="کم کردن">−</button><span>'+Number(p.qty||1)+'</span><button type="button" data-plus="'+k+'" aria-label="زیاد کردن">+</button></div><div class="line-total">'+fmt((Number(p.price)||0)*(Number(p.qty)||1))+'</div></div><button type="button" class="remove" data-remove="'+k+'">حذف</button></article>';}).join('')+'</section><section class="summary"><div class="summary-row"><span>جمع کل کالاها</span><strong>'+fmt(total)+'</strong></div><p class="note">هزینه ارسال و تأیید موجودی هنگام هماهنگی با شما اعلام می‌شود. روش پیام‌رسان دلخواهت را انتخاب کن:</p><div class="channels"><button type="button" class="channel whatsapp" id="send-whatsapp">واتساپ</button><button type="button" class="channel bale" id="send-bale">بله</button><button type="button" class="channel eitaa" id="send-eitaa">ایتا</button></div><textarea class="order-message" id="order-message" readonly aria-label="متن سفارش"></textarea><button type="button" class="copy-message" id="copy-message">کپی متن سفارش</button></section>';
+const lines=cart.map((p,i)=>(i+1)+') '+p.name+(p.color?' | رنگ: '+p.color:'')+' | تعداد: '+p.qty+' | '+fmt(Number(p.price)*Number(p.qty))).join('\\n');
 const message='سلام فرشته‌لند، می‌خواهم این سفارش را ثبت کنم:\\n\\n'+lines+'\\n\\nجمع کل کالاها: '+fmt(total)+'\\nلطفاً موجودی و هزینه ارسال را تأیید کنید.';
 const box=document.getElementById('order-message');
 const copyButton=document.getElementById('copy-message');
@@ -60,9 +61,9 @@ function escapeHtml(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':
 content.addEventListener('click',e=>{
 const plus=e.target.closest('[data-plus]'),minus=e.target.closest('[data-minus]'),remove=e.target.closest('[data-remove]');
 if(!plus&&!minus&&!remove)return;
-let cart=read(),id=(plus||minus||remove).dataset.plus||(plus||minus||remove).dataset.minus||(plus||minus||remove).dataset.remove;
-if(remove)cart=cart.filter(p=>String(p.id)!==String(id));
-else cart=cart.map(p=>String(p.id)===String(id)?{...p,qty:Math.max(1,(Number(p.qty)||1)+(plus?1:-1))}:p);
+let cart=read(),key=decodeURIComponent((plus||minus||remove).dataset.plus||(plus||minus||remove).dataset.minus||(plus||minus||remove).dataset.remove);
+if(remove)cart=cart.filter(p=>cartKey(p)!==key);
+else cart=cart.map(p=>cartKey(p)===key?{...p,qty:Math.max(1,(Number(p.qty)||1)+(plus?1:-1))}:p);
 save(cart);render();
 });
 render();
