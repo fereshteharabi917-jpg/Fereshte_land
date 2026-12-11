@@ -50,6 +50,10 @@ async function submitOrder(channel,url){
  try{
   const client=window.supabase.createClient(window.SUPABASE_URL,window.SUPABASE_PUBLISHABLE_KEY);
   const items=cart.map(p=>({product_id:p.id,name:String(p.name||''),color:String(p.color||''),qty:Number(p.qty)||1,price:Number(p.price)||0,line_total:(Number(p.price)||0)*(Number(p.qty)||1)}));
+  const productIds=[...new Set(items.map(item=>item.product_id))];
+  const {data:liveStocks,error:stockError}=await client.from('product_color_stock').select('product_id,color,stock').in('product_id',productIds);
+  if(stockError)throw stockError;
+  for(const item of items){const live=(liveStocks||[]).find(row=>row.product_id===item.product_id&&row.color===(item.color||'بدون رنگ'));if(!live||Number(live.stock)<item.qty)throw new Error('موجودی رنگ «'+(item.color||'بدون رنگ')+'» برای «'+item.name+'» کافی نیست. لطفاً سبد خرید را به‌روزرسانی کن.');}
   const orderId=crypto.randomUUID();
   const {error}=await client.from('orders').insert({id:orderId,customer_name:customerName,phone:phone,items:items,total:total,status:'new',channel:channel});
   if(error)throw error;
@@ -77,7 +81,7 @@ const plus=e.target.closest('[data-plus]'),minus=e.target.closest('[data-minus]'
 if(!plus&&!minus&&!remove)return;
 let cart=read(),key=decodeURIComponent((plus||minus||remove).dataset.plus||(plus||minus||remove).dataset.minus||(plus||minus||remove).dataset.remove);
 if(remove)cart=cart.filter(p=>cartKey(p)!==key);
-else {const target=cart.find(p=>cartKey(p)===key);if(target){if(plus){const totalForProduct=cart.filter(p=>p.id===target.id).reduce((sum,p)=>sum+(Number(p.qty)||0),0);if(totalForProduct>=Number(target.stock||0)){alert('بیشتر از موجودی ثبت‌شده نمی‌توانی انتخاب کنی.');return;}target.qty=(Number(target.qty)||1)+1;}else{target.qty=Math.max(1,(Number(target.qty)||1)-1);}}}
+else {const target=cart.find(p=>cartKey(p)===key);if(target){if(plus){const totalForColor=cart.filter(p=>p.id===target.id&&(p.color||'')===(target.color||'')).reduce((sum,p)=>sum+(Number(p.qty)||0),0);if(totalForColor>=Number(target.stock||0)){alert('بیشتر از موجودی این رنگ نمی‌توانی انتخاب کنی.');return;}target.qty=(Number(target.qty)||1)+1;}else{target.qty=Math.max(1,(Number(target.qty)||1)-1);}}}
 save(cart);render();
 });
 render();
