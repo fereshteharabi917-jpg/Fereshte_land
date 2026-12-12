@@ -199,7 +199,7 @@ const ext=(file.name.split('.').pop()||'jpg').toLowerCase().replace(/[^a-z0-9]/g
 const path=productId+'/'+Date.now()+'-'+i+'.'+ext;
 const {error:uploadError}=await client.storage.from('product-images').upload(path,file,{cacheControl:'3600',upsert:false,contentType:file.type});
 if(uploadError)throw uploadError;
-const {error:rowError}=await client.from('product_images').insert({product_id:productId,storage_path:path,alt_text:$('name').value,sort_order:i});
+const {error:rowError}=await client.from('product_images').insert({product_id:productId,storage_path:path,alt_text:[$('name').value,$('description').value].filter(Boolean).join('، '),sort_order:i});
 if(rowError)throw rowError;
 }
 }
