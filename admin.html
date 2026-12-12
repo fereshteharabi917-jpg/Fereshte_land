@@ -157,12 +157,12 @@ async function runPhotoDiagnostics(){
    }));
    const available=checks.filter(x=>x.state==='available').length;
    const missing=checks.filter(x=>x.state==='missing').length;
-   const noLoad=checks.filter(x=>x.state==='exists_no_load').length;
+   const noLoad=checks.filter(x=>x.state==='exists_no_load'||x.state==='url_no_load').length;
    const unknown=checks.filter(x=>x.state==='unknown').length;
    const parts=[];
    if(available)parts.push(available+' عکس سالم و قابل بارگذاری');
    if(missing)parts.push(missing+' فایل در فضای ذخیره‌سازی Supabase پیدا نشد');
-   if(noLoad)parts.push(noLoad+' فایل در Supabase وجود دارد اما بارگذاری نمی‌شود');
+   if(noLoad)parts.push(noLoad+' آدرس عکس پاسخ بارگذاری نداده است؛ وجود فایل در مخزن گیت‌هاب جداگانه تأیید شده');
    if(unknown)parts.push(unknown+' فایل به‌دلیل خطای دسترسی به Supabase قابل بررسی نبود');
    const failed=checks.filter(x=>x.state!=='available').map(x=>x.path+(x.error?' ('+x.error+')':''));
    rows.push({name:p.name,detail:parts.join('؛ ')+(failed.length?' | '+failed.join(' | '):''),ok:available===checks.length});
