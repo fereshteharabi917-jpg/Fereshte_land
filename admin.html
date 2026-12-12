@@ -141,7 +141,13 @@ async function runPhotoDiagnostics(){
    const photos=(p.product_images||[]).slice().sort((a,b)=>a.sort_order-b.sort_order);
    if(!photos.length){rows.push({name:p.name,detail:'هیچ رکورد عکسی برای این محصول ثبت نشده است.',ok:false});continue;}
    const checks=await Promise.all(photos.map(async photo=>{
-    const path=String(photo.storage_path||'');const parts=path.split('/');const file=parts.pop();const folder=parts.join('/');
+    const path=String(photo.storage_path||'');
+    const isAbsolute=/^https?:\/\//i.test(path);
+    if(isAbsolute){
+     const ok=await checkPhotoUrl(path);
+     return {state:ok?'available':'url_no_load',path};
+    }
+    const parts=path.split('/');const file=parts.pop();const folder=parts.join('/');
     const listed=await client.storage.from('product-images').list(folder,{search:file,limit:100});
     if(listed.error)return {state:'unknown',path,error:listed.error.message};
     const exists=(listed.data||[]).some(item=>item.name===file);
@@ -155,9 +161,9 @@ async function runPhotoDiagnostics(){
    const unknown=checks.filter(x=>x.state==='unknown').length;
    const parts=[];
    if(available)parts.push(available+' عکس سالم و قابل بارگذاری');
-   if(missing)parts.push(missing+' فایل در فضای ذخیره‌سازی پیدا نشد');
-   if(noLoad)parts.push(noLoad+' فایل وجود دارد اما بارگذاری نمی‌شود');
-   if(unknown)parts.push(unknown+' فایل به‌دلیل خطای دسترسی قابل بررسی نبود');
+   if(missing)parts.push(missing+' فایل در فضای ذخیره‌سازی Supabase پیدا نشد');
+   if(noLoad)parts.push(noLoad+' فایل در Supabase وجود دارد اما بارگذاری نمی‌شود');
+   if(unknown)parts.push(unknown+' فایل به‌دلیل خطای دسترسی به Supabase قابل بررسی نبود');
    const failed=checks.filter(x=>x.state!=='available').map(x=>x.path+(x.error?' ('+x.error+')':''));
    rows.push({name:p.name,detail:parts.join('؛ ')+(failed.length?' | '+failed.join(' | '):''),ok:available===checks.length});
   }
