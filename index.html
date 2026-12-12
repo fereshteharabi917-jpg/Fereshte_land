@@ -44,6 +44,7 @@ footer{margin-top:70px;background:#473a37;color:#f7ece6;padding:36px 0 20px}.foo
 #product-showcase .product-foot strong{font-size:.78rem;line-height:1.5;white-space:nowrap}
 #product-showcase .product-foot span{font-size:.68rem;color:var(--dark)}
 @media(min-width:700px){#product-showcase{grid-template-columns:repeat(3,minmax(0,1fr));gap:18px!important}#product-showcase .product-info{padding:12px}#product-showcase .product-info h3{font-size:1rem}#product-showcase .product-foot{flex-direction:row;align-items:center;justify-content:space-between}#product-showcase .product-foot strong{font-size:.92rem}#product-showcase .product-foot span{font-size:.78rem}}
+img,video{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 </style>
 </head>
 <body>
@@ -95,6 +96,20 @@ const src=pic?( /^https?:\/\//i.test(pic.storage_path)?pic.storage_path:db.stora
 return '<a class="product" href="product.html?id='+encodeURIComponent(p.id)+'"><div class="product-photo">'+(src?'<img src="'+esc(src)+'" alt="'+esc(p.name)+'" loading="lazy" decoding="async">':'<div style="height:100%;display:grid;place-items:center;color:var(--muted)">تصویر به‌زودی</div>')+'</div><div class="product-info"><h3>'+esc(p.name)+'</h3><div class="product-foot"><strong>'+new Intl.NumberFormat('fa-IR').format(Number(p.price)||0)+' تومان</strong><span>مشاهده مدل ←</span></div></div></a>';
 }).join('');
 }catch(e){box.innerHTML='<p style="grid-column:1/-1;text-align:center;color:var(--muted)">بارگذاری ویترین با مشکل روبه‌رو شد؛ لطفاً کمی بعد دوباره تلاش کن.</p>';}
+})();
+</script><script>
+/* Reduce casual saving of storefront media; this cannot prevent screenshots or external capture. */
+(function(){
+  document.addEventListener('contextmenu',function(e){
+    if(e.target && e.target.closest && e.target.closest('img, video')) e.preventDefault();
+  });
+  document.addEventListener('dragstart',function(e){
+    if(e.target && e.target.closest && e.target.closest('img, video')) e.preventDefault();
+  });
+  document.querySelectorAll('img,video').forEach(function(el){el.setAttribute('draggable','false');});
+  document.addEventListener('play',function(e){
+    if(e.target && e.target.tagName==='VIDEO') e.target.setAttribute('controlsList','nodownload');
+  },true);
 })();
 </script><script src="site-visit.js"></script></body>
 </html>
