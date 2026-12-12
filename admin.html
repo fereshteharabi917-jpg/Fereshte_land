@@ -59,6 +59,11 @@
 <div id="products" class="product-list"><div class="empty">در حال دریافت محصولات…</div></div>
 </section>
 <section class="card">
+<div class="actions" style="justify-content:space-between"><h2>بررسی وضعیت عکس‌ها</h2><button id="checkPhotos" type="button" class="light">بررسی عکس‌های محصولات</button></div>
+<div class="hint">این بررسی فقط اطلاعات و قابل‌بارگذاری‌بودن عکس‌ها را کنترل می‌کند و هیچ فایلی را حذف یا تغییر نمی‌دهد.</div>
+<div id="photoDiagnostics" class="product-list" style="margin-top:12px"><div class="empty">برای شروع، دکمه بررسی را بزن.</div></div>
+</section>
+<section class="card">
 <h2>گزارش فروش</h2>
 <div class="hint">آمار فروش براساس سفارش‌های تأییدشده، در حال آماده‌سازی، ارسال‌شده و تکمیل‌شده محاسبه می‌شود؛ سفارش جدید و لغوشده در رتبه‌بندی فروش نیست.</div>
 <div class="field" style="max-width:320px;margin-top:14px"><label for="salesPeriod">بازه زمانی گزارش</label><select id="salesPeriod"><option value="all">از ابتدای فعالیت</option><option value="today">امروز</option><option value="week">این هفته</option><option value="month">این ماه</option></select></div>
@@ -114,6 +119,38 @@ const first=(p.product_images||[]).slice().sort((a,b)=>a.sort_order-b.sort_order
 const cat=categories.find(c=>c.id===p.category_id);
 return '<article class="product-row"><img class="thumb" src="'+escapeHtml(first?imageUrl(first.storage_path):'')+'" alt=""><div><h3>'+escapeHtml(p.name)+'</h3><p>'+escapeHtml(cat?cat.name:'')+' · فروش: '+money(p.price)+' · خرید: '+(p.purchase_price==null?'ثبت نشده':money(p.purchase_price))+' · موجودی: '+Number(p.stock||0)+'</p><span class="pill '+(p.is_active?'':'off')+'">'+(p.is_active?'نمایش در سایت':'غیرفعال')+'</span>'+(Number(p.stock)>0&&Number(p.stock)<=2?'<span class="pill low">⚠ موجودی کم</span>':'')+'</div><div class="actions"><button type="button" class="secondary" data-edit="'+p.id+'">ویرایش</button><button type="button" class="'+(p.is_active?'danger':'light')+'" data-toggle="'+p.id+'">'+(p.is_active?'غیرفعال‌کردن':'فعال‌کردن')+'</button></div></article>';
 }).join('');
+}
+async function checkPhotoUrl(url){
+ return await new Promise(resolve=>{
+  const img=new Image();let settled=false;
+  const finish=ok=>{if(settled)return;settled=true;img.onload=null;img.onerror=null;resolve(ok);};
+  img.onload=()=>finish(true);img.onerror=()=>finish(false);
+  img.src=url;
+  if(img.complete)finish(img.naturalWidth>0);
+  setTimeout(()=>finish(false),12000);
+ });
+}
+async function runPhotoDiagnostics(){
+ const button=$('checkPhotos'),out=$('photoDiagnostics');button.disabled=true;
+ out.innerHTML='<div class="empty">در حال بررسی عکس‌ها…</div>';
+ try{
+  const {data,error}=await client.from('products').select('id,name,product_images(id,storage_path,sort_order)').order('created_at',{ascending:false});
+  if(error)throw error;
+  const rows=[];
+  for(const p of (data||[])){
+   const photos=(p.product_images||[]).slice().sort((a,b)=>a.sort_order-b.sort_order);
+   if(!photos.length){rows.push({name:p.name,detail:'هیچ رکورد عکسی برای این محصول ثبت نشده است.',ok:false});continue;}
+   const checks=await Promise.all(photos.map(async photo=>{
+    const url=imageUrl(photo.storage_path);const ok=url?await checkPhotoUrl(url):false;
+    return {ok,path:photo.storage_path};
+   }));
+   const good=checks.filter(x=>x.ok).length;
+   rows.push({name:p.name,detail:good===checks.length?'همه '+checks.length+' عکس قابل بارگذاری هستند.':good+' عکس از '+checks.length+' عکس قابل بارگذاری است؛ مسیرهای ناموفق: '+checks.filter(x=>!x.ok).map(x=>x.path).join('، '),ok:good===checks.length});
+  }
+  out.innerHTML=rows.length?rows.map(r=>'<div class="product-row" style="grid-template-columns:1fr"><div><strong>'+escapeHtml(r.name)+'</strong><p style="margin-top:5px">'+escapeHtml(r.detail)+'</p><span class="pill '+(r.ok?'':'off')+'">'+(r.ok?'سالم':'نیازمند بررسی')+'</span></div></div>').join(''):'<div class="empty">محصولی ثبت نشده است.</div>';
+  status('بررسی عکس‌ها تمام شد. هیچ فایلی تغییر نکرد.','ok');
+ }catch(e){out.innerHTML='<div class="empty">بررسی انجام نشد: '+escapeHtml(e.message||'خطای نامشخص')+'</div>';status('بررسی عکس‌ها ناموفق بود.','error');}
+ finally{button.disabled=false;}
 }
 const SALES_STATUSES=['confirmed','preparing','sent','completed'];
 function getSalesPeriodOrders(){
@@ -246,6 +283,7 @@ $('colorStockInputs').addEventListener('input',()=>{$('stock').value=String(Arra
 $('resetForm').addEventListener('click',resetForm);$('cancelEdit').addEventListener('click',resetForm);
 renderColorStockFields([],{});
 $('refresh').addEventListener('click',async()=>{try{await loadProducts();status('فهرست به‌روز شد.','ok');}catch(e){status(e.message,'error');}});
+$('checkPhotos').addEventListener('click',runPhotoDiagnostics);
 $('refreshOrders').addEventListener('click',async()=>{try{await loadOrders();status('گزارش فروش و فهرست سفارش‌ها به‌روز شد.','ok');}catch(e){status('دریافت سفارش‌ها انجام نشد: '+e.message,'error');}});
 $('orderFilter').addEventListener('change',renderOrders);
 $('orderSearch').addEventListener('input',renderOrders);
