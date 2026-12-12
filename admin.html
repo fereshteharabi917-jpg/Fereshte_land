@@ -304,7 +304,7 @@ if(deleteBtn){
   const {error:imageRowsError}=await client.from('product_images').delete().eq('product_id',id);if(imageRowsError)throw imageRowsError;
   const {error:stockRowsError}=await client.from('product_color_stock').delete().eq('product_id',id);if(stockRowsError)throw stockRowsError;
   const {error:productError}=await client.from('products').delete().eq('id',id);if(productError)throw productError;
-  const storedPaths=(photos||[]).map(x=>x.storage_path).filter(x=>x&&!/^https?:\\/\\//i.test(x));
+  const storedPaths=(photos||[]).map(x=>x.storage_path).filter(x=>x&&!/^https?:\/\//i.test(x));
   if(storedPaths.length){const {error:storageError}=await client.storage.from('product-images').remove(storedPaths);if(storageError)console.warn('Storage cleanup:',storageError.message);}
   await loadProducts();status('مدل حذف شد؛ سوابق سفارش‌های قبلی حفظ شده‌اند.','ok');
  }catch(err){deleteBtn.disabled=false;status('حذف مدل انجام نشد: '+(err.message||'خطای نامشخص'),'error');}
