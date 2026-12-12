@@ -61,14 +61,33 @@ if(error)throw error;
 const matched=searchTerm?items.filter(item=>(String(item.name||'')+' '+String(item.description||'')).toLocaleLowerCase('fa-IR').includes(searchTerm.toLocaleLowerCase('fa-IR'))):items;
 if(!matched||!matched.length){showEmpty(searchTerm?'محصولی با این عبارت پیدا نشد':'هنوز محصول فعالی در این دسته نیست',searchTerm?'نام یا ویژگی دیگری را امتحان کن.':'اگر محصول را در پنل ثبت کرده‌ای، وضعیت فعال‌بودن و دسته‌بندی آن را بررسی می‌کنیم.');return;}
 const ids=matched.map(item=>item.id);
+gallery.innerHTML=matched.map(item=>{
+const colors=Array.isArray(item.colors)?item.colors.filter(Boolean):[];
+const colorNames=colors.length?colors:['بدون رنگ'];
+const stockRows=Array.isArray(item.product_color_stock)?item.product_color_stock:[];
+const colorStocks=Object.fromEntries(colorNames.map(color=>[color,Math.max(0,Number((stockRows.find(row=>row.color===color)||{}).stock)||0)]));
+const totalColorStock=Object.values(colorStocks).reduce((sum,n)=>sum+n,0);
+const cartProduct=encodeURIComponent(JSON.stringify({id:item.id,name:item.name,price:Number(item.price)||0,image:'',colorStocks:colorStocks}));
+const colorControl='<div class="color-field"><label for="color-'+esc(item.id)+'">رنگ موردنظر</label><select class="color-select" id="color-'+esc(item.id)+'" data-color-select required><option value="">انتخاب رنگ</option>'+colorNames.map(color=>'<option value="'+esc(color)+'" '+(colorStocks[color]<=0?'disabled':'')+'>'+esc(color)+(colorStocks[color]<=0?' (ناموجود)':' · موجودی: '+new Intl.NumberFormat('fa-IR').format(colorStocks[color]))+'</option>').join('')+'</select></div>';
+const stockLabel=totalColorStock>0?'<p class="stock-note">موجودی کل: '+new Intl.NumberFormat('fa-IR').format(totalColorStock)+' عدد</p>':'<p class="stock-note" style="color:#a64d4d;font-weight:800">تمام رنگ‌ها ناموجودند</p>';
+return '<article class="item" data-product-id="'+esc(item.id)+'"><div class="photos" data-product-photos></div><div class="info"><h2>'+esc(item.name)+'</h2><p>'+esc(item.description||'')+'</p><div class="price">'+new Intl.NumberFormat('fa-IR').format(Number(item.price)||0)+' تومان</div>'+stockLabel+colorControl+'<button class="add-cart" type="button" data-add-cart="'+esc(cartProduct)+'" '+(totalColorStock<=0?'disabled style="opacity:.5;cursor:not-allowed"':'')+'>'+(totalColorStock>0?'افزودن به سبد خرید':'ناموجود')+'</button></div></article>';
+}).join('');
 const {data:allPics,error:picError}=await client.from('product_images').select('product_id,storage_path,alt_text,sort_order').in('product_id',ids).order('sort_order',{ascending:true});
 if(picError)throw picError;
-gallery.innerHTML=matched.map(item=>{
+for(const item of matched){
+const card=Array.from(gallery.querySelectorAll('[data-product-id]')).find(el=>el.dataset.productId===String(item.id));
+if(!card)continue;
 const pics=(allPics||[]).filter(p=>p.product_id===item.id);
-const imageDescription=[item.name,item.description].filter(Boolean).join('، ');const images=pics.map((p,i)=>'<img loading="lazy" decoding="async" role="button" tabindex="0" onclick="window.openProductPhoto(this.currentSrc||this.src,this.alt)" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();window.openProductPhoto(this.currentSrc||this.src,this.alt)}" src="'+esc(photoUrl(p.storage_path,client))+'" alt="'+esc(imageDescription)+' - تصویر '+(i+1)+'" title="'+esc(item.name)+'">').join('');
-const firstPic=pics[0];const cover=firstPic?photoUrl(firstPic.storage_path,client):'';const colors=Array.isArray(item.colors)?item.colors.filter(Boolean):[];const colorNames=colors.length?colors:['بدون رنگ'];const stockRows=Array.isArray(item.product_color_stock)?item.product_color_stock:[];const colorStocks=Object.fromEntries(colorNames.map(color=>[color,Math.max(0,Number((stockRows.find(row=>row.color===color)||{}).stock)||0)]));const totalColorStock=Object.values(colorStocks).reduce((sum,n)=>sum+n,0);const cartProduct=encodeURIComponent(JSON.stringify({id:item.id,name:item.name,price:Number(item.price)||0,image:cover,colorStocks:colorStocks}));const colorControl='<div class="color-field"><label for="color-'+esc(item.id)+'">رنگ موردنظر</label><select class="color-select" id="color-'+esc(item.id)+'" data-color-select required><option value="">انتخاب رنگ</option>'+colorNames.map(color=>'<option value="'+esc(color)+'" '+(colorStocks[color]<=0?'disabled':'')+'>'+esc(color)+(colorStocks[color]<=0?' (ناموجود)':' · موجودی: '+new Intl.NumberFormat('fa-IR').format(colorStocks[color]))+'</option>').join('')+'</select></div>';const stockLabel=totalColorStock>0?'<p class="stock-note">موجودی کل: '+new Intl.NumberFormat('fa-IR').format(totalColorStock)+' عدد</p>':'<p class="stock-note" style="color:#a64d4d;font-weight:800">تمام رنگ‌ها ناموجودند</p>';
-return '<article class="item"><div class="photos">'+images+'</div><div class="info"><h2>'+esc(item.name)+'</h2><p>'+esc(item.description||'')+'</p><div class="price">'+new Intl.NumberFormat('fa-IR').format(Number(item.price)||0)+' تومان</div>'+stockLabel+colorControl+'<button class="add-cart" type="button" data-add-cart="'+esc(cartProduct)+'" '+(totalColorStock<=0?'disabled style="opacity:.5;cursor:not-allowed"':'')+'>'+(totalColorStock>0?'افزودن به سبد خرید':'ناموجود')+'</button></div></article>';
-}).join('');
+const imageDescription=[item.name,item.description].filter(Boolean).join('، ');
+const photoBox=card.querySelector('[data-product-photos]');
+photoBox.innerHTML=pics.map((p,i)=>'<img loading="lazy" decoding="async" role="button" tabindex="0" onclick="window.openProductPhoto(this.currentSrc||this.src,this.alt)" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();window.openProductPhoto(this.currentSrc||this.src,this.alt)}" src="'+esc(photoUrl(p.storage_path,client))+'" alt="'+esc(imageDescription)+' - تصویر '+(i+1)+'" title="'+esc(item.name)+'">').join('');
+const button=card.querySelector('[data-add-cart]');
+if(button){
+const payload=JSON.parse(decodeURIComponent(button.getAttribute('data-add-cart')));
+payload.image=pics.length?photoUrl(pics[0].storage_path,client):'';
+button.setAttribute('data-add-cart',encodeURIComponent(JSON.stringify(payload)));
+}
+}
 }
 run().catch(err=>showEmpty('بارگذاری محصولات با خطا روبه‌رو شد',String(err&&err.message?err.message:err).slice(0,220)));
 })();
