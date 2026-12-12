@@ -48,7 +48,7 @@
 <div class="field"><label for="purchasePrice">قیمت خرید به تومان</label><input id="purchasePrice" inputmode="numeric" placeholder="مثلاً ۷۵۰۰۰۰"><span class="hint">این مبلغ فقط در پنل مدیریت می‌ماند و به مشتری نمایش داده نمی‌شود.</span></div>
 <div class="field"><label for="stock">موجودی (تعداد)</label><input id="stock" type="number" min="0" step="1" inputmode="numeric" value="0" readonly><span class="hint">موجودی کل به‌صورت خودکار از جمع موجودی رنگ‌ها محاسبه می‌شود. برای شارژ کالا، تعداد هر رنگ را در بخش بالا تغییر بده.</span></div>
 </div>
-<div class="field"><label for="photos">عکس‌های محصول</label><input id="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple><span class="hint">هر عکس حداکثر ۵ مگابایت؛ فرمت JPG، PNG یا WebP.</span></div>
+<div class="field"><label for="photos">عکس‌های محصول</label><input id="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple><span class="hint">هر عکس حداکثر ۵ مگابایت؛ فرمت JPG، PNG یا WebP.</span><label style="display:flex;align-items:center;gap:8px;margin-top:12px;font-weight:600"><input id="replacePhotos" type="checkbox" style="width:auto"> عکس‌های قبلی این محصول با عکس‌های جدید جایگزین شوند</label><span class="hint">این گزینه فقط هنگام ویرایش محصول استفاده می‌شود. ابتدا عکس‌های جدید بارگذاری می‌شوند و بعد عکس‌های قبلی از فهرست محصول کنار گذاشته می‌شوند.</span></div>
 </div>
 <div id="photoHint" class="file-note">برای محصول جدید حداقل یک عکس انتخاب کن.</div>
 <div class="actions" style="margin-top:16px"><button id="saveButton" type="submit">ذخیره محصول</button><button id="cancelEdit" type="button" class="secondary hidden">انصراف از ویرایش</button></div>
@@ -239,13 +239,13 @@ if(historyError)throw historyError;
 renderSalesReport();renderOrders();
 }
 function resetForm(){
-$('productForm').reset();renderColorStockFields([],{});$('productId').value='';$('formTitle').textContent='افزودن محصول جدید';$('saveButton').textContent='ذخیره محصول';$('cancelEdit').classList.add('hidden');$('photoHint').textContent='برای محصول جدید حداقل یک عکس انتخاب کن.';
+$('productForm').reset();$('replacePhotos').checked=false;renderColorStockFields([],{});$('productId').value='';$('formTitle').textContent='افزودن محصول جدید';$('saveButton').textContent='ذخیره محصول';$('cancelEdit').classList.add('hidden');$('photoHint').textContent='برای محصول جدید حداقل یک عکس انتخاب کن.';
 }
 function editProduct(id){
 const p=products.find(x=>x.id===id);if(!p)return;
 $('productId').value=p.id;$('name').value=p.name;$('category').value=p.category_id;$('description').value=p.description||'';$('colors').value=Array.isArray(p.colors)?p.colors.join('، '):'';$('price').value=String(p.price);$('purchasePrice').value=p.purchase_price==null?'':String(p.purchase_price);$('stock').value=String(Number(p.stock)||0);renderColorStockFields(Array.isArray(p.colors)?p.colors:[],Object.fromEntries((p.product_color_stock||[]).map(x=>[x.color,x.stock])));
 $('formTitle').textContent='ویرایش محصول';$('saveButton').textContent='ذخیره تغییرات';$('cancelEdit').classList.remove('hidden');
-$('photoHint').textContent='برای افزودن عکس‌های بیشتر، عکس جدید انتخاب کن؛ عکس‌های فعلی حفظ می‌شوند.';
+$('photoHint').textContent='برای افزودن عکس، عکس جدید انتخاب کن. برای جایگزینی، گزینه زیر بخش عکس‌ها را علامت بزن.';
 window.scrollTo({top:0,behavior:'smooth'});
 }
 async function uploadPhotos(productId,files){
@@ -282,7 +282,7 @@ const {error}=await client.from('products').update(payload).eq('id',id);if(error
 }else{
 const {data,error}=await client.from('products').insert(payload).select('id').single();if(error)throw error;productId=data.id;
 }
-const files=Array.from($('photos').files||[]);if(files.length)await uploadPhotos(productId,files);
+const files=Array.from($('photos').files||[]);const replacePhotos=Boolean($('replacePhotos').checked);if(replacePhotos&&!id)throw new Error('جایگزینی عکس‌ها فقط هنگام ویرایش محصول امکان‌پذیر است.');if(replacePhotos&&!files.length)throw new Error('برای جایگزینی، ابتدا عکس‌های جدید را انتخاب کن.');if(files.length)await uploadPhotos(productId,files);if(replacePhotos){const {error:removeRowsError}=await client.from('product_images').delete().eq('product_id',productId);if(removeRowsError)throw removeRowsError;}
 const {error:stockError}=await client.from('product_color_stock').upsert(colorRows.map(row=>({product_id:productId,color:row.color,stock:row.stock})),{onConflict:'product_id,color'});if(stockError)throw stockError;if(obsoleteColors.length){const {error:deleteError}=await client.from('product_color_stock').delete().eq('product_id',productId).in('color',obsoleteColors);if(deleteError)throw deleteError;}
 if(!id&&!files.length)throw new Error('محصول ذخیره شد؛ برای نمایش در سایت هنوز باید عکس اضافه کنی.');
 resetForm();await loadProducts();status('محصول با موفقیت ذخیره شد.','ok');
