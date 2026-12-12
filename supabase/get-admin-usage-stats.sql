@@ -13,8 +13,8 @@ declare
   v_database_bytes bigint := 0;
   v_buckets jsonb := '[]'::jsonb;
 begin
-  if auth.uid() is null then
-    raise exception 'Authentication required';
+  if auth.uid() is null or not public.is_admin() then
+    raise exception 'Admin access required';
   end if;
 
   select
