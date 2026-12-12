@@ -49,6 +49,7 @@
 <div class="field"><label for="stock">موجودی (تعداد)</label><input id="stock" type="number" min="0" step="1" inputmode="numeric" value="0" readonly><span class="hint">موجودی کل به‌صورت خودکار از جمع موجودی رنگ‌ها محاسبه می‌شود. برای شارژ کالا، تعداد هر رنگ را در بخش بالا تغییر بده.</span></div>
 </div>
 <div class="field"><label for="photos">عکس‌های محصول</label><input id="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple><span class="hint">هر عکس حداکثر ۵ مگابایت؛ فرمت JPG، PNG یا WebP.</span><label style="display:flex;align-items:center;gap:8px;margin-top:12px;font-weight:600"><input id="replacePhotos" type="checkbox" style="width:auto"> عکس‌های قبلی این محصول با عکس‌های جدید جایگزین شوند</label><span class="hint">این گزینه فقط هنگام ویرایش محصول استفاده می‌شود. ابتدا عکس‌های جدید بارگذاری می‌شوند و بعد عکس‌های قبلی از فهرست محصول کنار گذاشته می‌شوند.</span></div>
+<div class="field"><label for="productVideo">ویدئوی محصول (اختیاری)</label><input id="productVideo" type="file" accept="video/mp4,video/webm"><span class="hint">فقط یک ویدئو، حداکثر ۱۵ ثانیه و ۲۵ مگابایت؛ فرمت MP4 یا WebM. انتخاب ویدئوی جدید، قبلی را جایگزین می‌کند.</span><div id="currentVideo" class="hint">برای این محصول هنوز ویدئویی ثبت نشده است.</div><label style="display:flex;align-items:center;gap:8px;margin-top:10px;font-weight:600"><input id="removeVideo" type="checkbox" style="width:auto"> حذف ویدئوی فعلی این محصول</label></div>
 </div>
 <div id="photoHint" class="file-note">برای محصول جدید حداقل یک عکس انتخاب کن.</div>
 <div class="actions" style="margin-top:16px"><button id="saveButton" type="submit">ذخیره محصول</button><button id="cancelEdit" type="button" class="secondary hidden">انصراف از ویرایش</button></div>
@@ -239,14 +240,40 @@ if(historyError)throw historyError;
 renderSalesReport();renderOrders();
 }
 function resetForm(){
-$('productForm').reset();$('replacePhotos').checked=false;renderColorStockFields([],{});$('productId').value='';$('formTitle').textContent='افزودن محصول جدید';$('saveButton').textContent='ذخیره محصول';$('cancelEdit').classList.add('hidden');$('photoHint').textContent='برای محصول جدید حداقل یک عکس انتخاب کن.';
+$('productForm').reset();$('replacePhotos').checked=false;$('removeVideo').checked=false;$('currentVideo').textContent='برای این محصول هنوز ویدئویی ثبت نشده است.';renderColorStockFields([],{});$('productId').value='';$('formTitle').textContent='افزودن محصول جدید';$('saveButton').textContent='ذخیره محصول';$('cancelEdit').classList.add('hidden');$('photoHint').textContent='برای محصول جدید حداقل یک عکس انتخاب کن.';
 }
 function editProduct(id){
 const p=products.find(x=>x.id===id);if(!p)return;
 $('productId').value=p.id;$('name').value=p.name;$('category').value=p.category_id;$('description').value=p.description||'';$('colors').value=Array.isArray(p.colors)?p.colors.join('، '):'';$('price').value=String(p.price);$('purchasePrice').value=p.purchase_price==null?'':String(p.purchase_price);$('stock').value=String(Number(p.stock)||0);renderColorStockFields(Array.isArray(p.colors)?p.colors:[],Object.fromEntries((p.product_color_stock||[]).map(x=>[x.color,x.stock])));
 $('formTitle').textContent='ویرایش محصول';$('saveButton').textContent='ذخیره تغییرات';$('cancelEdit').classList.remove('hidden');
 $('photoHint').textContent='برای افزودن عکس، عکس جدید انتخاب کن. برای جایگزینی، گزینه زیر بخش عکس‌ها را علامت بزن.';
+$('currentVideo').textContent='در حال بررسی ویدئوی فعلی…';
+client.from('product_videos').select('storage_path').eq('product_id',p.id).maybeSingle().then(({data,error})=>{if(error){$('currentVideo').textContent='وضعیت ویدئو دریافت نشد؛ ابتدا تنظیمات ویدئو را اجرا کن.';return;}if(data){const u=client.storage.from('product-videos').getPublicUrl(data.storage_path).data.publicUrl;$('currentVideo').innerHTML='ویدئوی فعلی: <a href="'+u+'" target="_blank" rel="noopener">مشاهده ویدئو</a>';}else $('currentVideo').textContent='برای این محصول هنوز ویدئویی ثبت نشده است.';});
 window.scrollTo({top:0,behavior:'smooth'});
+}
+async function validateVideoDuration(file){
+if(!file)return;
+if(file.size>25*1024*1024)throw new Error('حجم ویدئو باید حداکثر ۲۵ مگابایت باشد.');
+if(!['video/mp4','video/webm'].includes(file.type))throw new Error('فقط ویدئوی MP4 یا WebM قابل قبول است.');
+const url=URL.createObjectURL(file);
+try{await new Promise((resolve,reject)=>{const v=document.createElement('video');v.preload='metadata';v.onloadedmetadata=()=>{const d=v.duration;URL.revokeObjectURL(url);if(!Number.isFinite(d)||d>15.05)reject(new Error('مدت ویدئو نباید بیشتر از ۱۵ ثانیه باشد.'));else resolve();};v.onerror=()=>{URL.revokeObjectURL(url);reject(new Error('مدت ویدئو قابل بررسی نیست؛ فایل دیگری انتخاب کن.'));};v.src=url;});}catch(err){URL.revokeObjectURL(url);throw err;}
+}
+async function saveProductVideo(productId){
+const file=$('productVideo').files&&$('productVideo').files[0];
+if(file){
+await validateVideoDuration(file);
+const {data:old,error:oldError}=await client.from('product_videos').select('storage_path').eq('product_id',productId).maybeSingle();if(oldError)throw oldError;
+const ext=file.type==='video/webm'?'webm':'mp4';
+const path=productId+'/'+Date.now()+'.'+ext;
+const {error:uploadError}=await client.storage.from('product-videos').upload(path,file,{cacheControl:'3600',upsert:false,contentType:file.type});if(uploadError)throw uploadError;
+const {error:rowError}=await client.from('product_videos').upsert({product_id:productId,storage_path:path},{onConflict:'product_id'});
+if(rowError){await client.storage.from('product-videos').remove([path]);throw rowError;}
+if(old&&old.storage_path){const {error:removeError}=await client.storage.from('product-videos').remove([old.storage_path]);if(removeError)console.warn('Video cleanup:',removeError.message);}
+}else if($('removeVideo').checked){
+const {data:old,error:oldError}=await client.from('product_videos').select('storage_path').eq('product_id',productId).maybeSingle();if(oldError)throw oldError;
+const {error:deleteError}=await client.from('product_videos').delete().eq('product_id',productId);if(deleteError)throw deleteError;
+if(old&&old.storage_path){const {error:removeError}=await client.storage.from('product-videos').remove([old.storage_path]);if(removeError)console.warn('Video cleanup:',removeError.message);}
+}
 }
 async function uploadPhotos(productId,files){
 for(let i=0;i<files.length;i++){
@@ -282,7 +309,7 @@ const {error}=await client.from('products').update(payload).eq('id',id);if(error
 }else{
 const {data,error}=await client.from('products').insert(payload).select('id').single();if(error)throw error;productId=data.id;
 }
-const files=Array.from($('photos').files||[]);const replacePhotos=Boolean($('replacePhotos').checked);if(replacePhotos&&!id)throw new Error('جایگزینی عکس‌ها فقط هنگام ویرایش محصول امکان‌پذیر است.');if(replacePhotos&&!files.length)throw new Error('برای جایگزینی، ابتدا عکس‌های جدید را انتخاب کن.');let oldPhotoIds=[];if(replacePhotos){const {data:oldPhotoRows,error:oldPhotoError}=await client.from('product_images').select('id').eq('product_id',productId);if(oldPhotoError)throw oldPhotoError;oldPhotoIds=(oldPhotoRows||[]).map(row=>row.id);}if(files.length)await uploadPhotos(productId,files);if(replacePhotos&&oldPhotoIds.length){const {error:removeRowsError}=await client.from('product_images').delete().in('id',oldPhotoIds);if(removeRowsError)throw removeRowsError;}
+const files=Array.from($('photos').files||[]);const replacePhotos=Boolean($('replacePhotos').checked);if(replacePhotos&&!id)throw new Error('جایگزینی عکس‌ها فقط هنگام ویرایش محصول امکان‌پذیر است.');if(replacePhotos&&!files.length)throw new Error('برای جایگزینی، ابتدا عکس‌های جدید را انتخاب کن.');let oldPhotoIds=[];if(replacePhotos){const {data:oldPhotoRows,error:oldPhotoError}=await client.from('product_images').select('id').eq('product_id',productId);if(oldPhotoError)throw oldPhotoError;oldPhotoIds=(oldPhotoRows||[]).map(row=>row.id);}if(files.length)await uploadPhotos(productId,files);await saveProductVideo(productId);if(replacePhotos&&oldPhotoIds.length){const {error:removeRowsError}=await client.from('product_images').delete().in('id',oldPhotoIds);if(removeRowsError)throw removeRowsError;}
 const {error:stockError}=await client.from('product_color_stock').upsert(colorRows.map(row=>({product_id:productId,color:row.color,stock:row.stock})),{onConflict:'product_id,color'});if(stockError)throw stockError;if(obsoleteColors.length){const {error:deleteError}=await client.from('product_color_stock').delete().eq('product_id',productId).in('color',obsoleteColors);if(deleteError)throw deleteError;}
 if(!id&&!files.length)throw new Error('محصول ذخیره شد؛ برای نمایش در سایت هنوز باید عکس اضافه کنی.');
 resetForm();await loadProducts();status('محصول با موفقیت ذخیره شد.','ok');
@@ -300,6 +327,8 @@ if(deleteBtn){
   const {data:orders,error:ordersError}=await client.from('orders').select('id,status,items');if(ordersError)throw ordersError;
   const linked=(orders||[]).filter(o=>o.status!=='cancelled'&&Array.isArray(o.items)&&o.items.some(item=>String(item.product_id||'')===String(id)));
   if(linked.length){deleteBtn.disabled=false;status('این مدل در سفارش‌های فعال یا تکمیل‌نشده وجود دارد؛ برای حفظ سوابق و امکان مدیریت موجودی، فعلاً حذف نمی‌شود. ابتدا سفارش‌های مرتبط را نهایی یا لغو کن.','error');return;}
+  const {data:video,error:videoError}=await client.from('product_videos').select('storage_path').eq('product_id',id).maybeSingle();if(videoError)throw videoError;
+  if(video){const {error:videoRowError}=await client.from('product_videos').delete().eq('product_id',id);if(videoRowError)throw videoRowError;const {error:videoStorageError}=await client.storage.from('product-videos').remove([video.storage_path]);if(videoStorageError)console.warn('Video cleanup:',videoStorageError.message);}
   const {data:photos,error:photosError}=await client.from('product_images').select('storage_path').eq('product_id',id);if(photosError)throw photosError;
   const {error:imageRowsError}=await client.from('product_images').delete().eq('product_id',id);if(imageRowsError)throw imageRowsError;
   const {error:stockRowsError}=await client.from('product_color_stock').delete().eq('product_id',id);if(stockRowsError)throw stockRowsError;
