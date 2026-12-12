@@ -117,7 +117,7 @@ if(!products.length){$('products').innerHTML='<div class="empty">هنوز محص
 $('products').innerHTML=products.map(p=>{
 const first=(p.product_images||[]).slice().sort((a,b)=>a.sort_order-b.sort_order)[0];
 const cat=categories.find(c=>c.id===p.category_id);
-return '<article class="product-row"><img class="thumb" src="'+escapeHtml(first?imageUrl(first.storage_path):'')+'" alt=""><div><h3>'+escapeHtml(p.name)+'</h3><p>'+escapeHtml(cat?cat.name:'')+' · فروش: '+money(p.price)+' · خرید: '+(p.purchase_price==null?'ثبت نشده':money(p.purchase_price))+' · موجودی: '+Number(p.stock||0)+'</p><span class="pill '+(p.is_active?'':'off')+'">'+(p.is_active?'نمایش در سایت':'غیرفعال')+'</span>'+(Number(p.stock)>0&&Number(p.stock)<=2?'<span class="pill low">⚠ موجودی کم</span>':'')+'</div><div class="actions"><button type="button" class="secondary" data-edit="'+p.id+'">ویرایش</button><button type="button" class="'+(p.is_active?'danger':'light')+'" data-toggle="'+p.id+'">'+(p.is_active?'غیرفعال‌کردن':'فعال‌کردن')+'</button></div></article>';
+return '<article class="product-row"><img class="thumb" src="'+escapeHtml(first?imageUrl(first.storage_path):'')+'" alt=""><div><h3>'+escapeHtml(p.name)+'</h3><p>'+escapeHtml(cat?cat.name:'')+' · فروش: '+money(p.price)+' · خرید: '+(p.purchase_price==null?'ثبت نشده':money(p.purchase_price))+' · موجودی: '+Number(p.stock||0)+'</p><span class="pill '+(p.is_active?'':'off')+'">'+(p.is_active?'نمایش در سایت':'غیرفعال')+'</span>'+(Number(p.stock)>0&&Number(p.stock)<=2?'<span class="pill low">⚠ موجودی کم</span>':'')+'</div><div class="actions"><button type="button" class="secondary" data-edit="'+p.id+'">ویرایش</button><button type="button" class="'+(p.is_active?'danger':'light')+'" data-toggle="'+p.id+'">'+(p.is_active?'غیرفعال‌کردن':'فعال‌کردن')+'</button><button type="button" class="danger" data-delete-product="'+p.id+'">🗑 حذف مدل</button></div></article>';
 }).join('');
 }
 async function checkPhotoUrl(url){
@@ -290,8 +290,26 @@ resetForm();await loadProducts();status('محصول با موفقیت ذخیره
 finally{button.disabled=false;}
 });
 $('products').addEventListener('click',async e=>{
-const edit=e.target.closest('[data-edit]');const toggle=e.target.closest('[data-toggle]');
+const edit=e.target.closest('[data-edit]');const toggle=e.target.closest('[data-toggle]');const deleteBtn=e.target.closest('[data-delete-product]');
 if(edit){editProduct(edit.dataset.edit);return;}
+if(deleteBtn){
+ const id=deleteBtn.dataset.deleteProduct;const product=products.find(p=>String(p.id)===String(id));if(!product)return;
+ if(!window.confirm('مدل «'+product.name+'» برای همیشه از فهرست محصولات حذف می‌شود. سفارش‌های ثبت‌شده قبلی حفظ می‌شوند. مطمئنی؟'))return;
+ deleteBtn.disabled=true;
+ try{
+  const {data:orders,error:ordersError}=await client.from('orders').select('id,status,items');if(ordersError)throw ordersError;
+  const linked=(orders||[]).filter(o=>o.status!=='cancelled'&&Array.isArray(o.items)&&o.items.some(item=>String(item.product_id||'')===String(id)));
+  if(linked.length){deleteBtn.disabled=false;status('این مدل در سفارش‌های فعال یا تکمیل‌نشده وجود دارد؛ برای حفظ سوابق و امکان مدیریت موجودی، فعلاً حذف نمی‌شود. ابتدا سفارش‌های مرتبط را نهایی یا لغو کن.','error');return;}
+  const {data:photos,error:photosError}=await client.from('product_images').select('storage_path').eq('product_id',id);if(photosError)throw photosError;
+  const {error:imageRowsError}=await client.from('product_images').delete().eq('product_id',id);if(imageRowsError)throw imageRowsError;
+  const {error:stockRowsError}=await client.from('product_color_stock').delete().eq('product_id',id);if(stockRowsError)throw stockRowsError;
+  const {error:productError}=await client.from('products').delete().eq('id',id);if(productError)throw productError;
+  const storedPaths=(photos||[]).map(x=>x.storage_path).filter(x=>x&&!/^https?:\\/\\//i.test(x));
+  if(storedPaths.length){const {error:storageError}=await client.storage.from('product-images').remove(storedPaths);if(storageError)console.warn('Storage cleanup:',storageError.message);}
+  await loadProducts();status('مدل حذف شد؛ سوابق سفارش‌های قبلی حفظ شده‌اند.','ok');
+ }catch(err){deleteBtn.disabled=false;status('حذف مدل انجام نشد: '+(err.message||'خطای نامشخص'),'error');}
+ return;
+}
 if(toggle){
 const p=products.find(x=>x.id===toggle.dataset.toggle);if(!p)return;
 toggle.disabled=true;const {error}=await client.from('products').update({is_active:!p.is_active}).eq('id',p.id);
