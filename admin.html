@@ -132,7 +132,7 @@ async function checkPhotoUrl(url){
 }
 async function runPhotoDiagnostics(){
  const button=$('checkPhotos'),out=$('photoDiagnostics');button.disabled=true;
- out.innerHTML='<div class="empty">در حال بررسی عکس‌ها…</div>';
+ out.innerHTML='<div class="empty">در حال بررسی وجود فایل‌ها و امکان بارگذاری…</div>';
  try{
   const {data,error}=await client.from('products').select('id,name,product_images(id,storage_path,sort_order)').order('created_at',{ascending:false});
   if(error)throw error;
@@ -141,14 +141,28 @@ async function runPhotoDiagnostics(){
    const photos=(p.product_images||[]).slice().sort((a,b)=>a.sort_order-b.sort_order);
    if(!photos.length){rows.push({name:p.name,detail:'هیچ رکورد عکسی برای این محصول ثبت نشده است.',ok:false});continue;}
    const checks=await Promise.all(photos.map(async photo=>{
-    const url=imageUrl(photo.storage_path);const ok=url?await checkPhotoUrl(url):false;
-    return {ok,path:photo.storage_path};
+    const path=String(photo.storage_path||'');const parts=path.split('/');const file=parts.pop();const folder=parts.join('/');
+    const listed=await client.storage.from('product-images').list(folder,{search:file,limit:100});
+    if(listed.error)return {state:'unknown',path,error:listed.error.message};
+    const exists=(listed.data||[]).some(item=>item.name===file);
+    if(!exists)return {state:'missing',path};
+    const url=imageUrl(path);const ok=url?await checkPhotoUrl(url):false;
+    return {state:ok?'available':'exists_no_load',path};
    }));
-   const good=checks.filter(x=>x.ok).length;
-   rows.push({name:p.name,detail:good===checks.length?'همه '+checks.length+' عکس قابل بارگذاری هستند.':good+' عکس از '+checks.length+' عکس قابل بارگذاری است؛ مسیرهای ناموفق: '+checks.filter(x=>!x.ok).map(x=>x.path).join('، '),ok:good===checks.length});
+   const available=checks.filter(x=>x.state==='available').length;
+   const missing=checks.filter(x=>x.state==='missing').length;
+   const noLoad=checks.filter(x=>x.state==='exists_no_load').length;
+   const unknown=checks.filter(x=>x.state==='unknown').length;
+   const parts=[];
+   if(available)parts.push(available+' عکس سالم و قابل بارگذاری');
+   if(missing)parts.push(missing+' فایل در فضای ذخیره‌سازی پیدا نشد');
+   if(noLoad)parts.push(noLoad+' فایل وجود دارد اما بارگذاری نمی‌شود');
+   if(unknown)parts.push(unknown+' فایل به‌دلیل خطای دسترسی قابل بررسی نبود');
+   const failed=checks.filter(x=>x.state!=='available').map(x=>x.path+(x.error?' ('+x.error+')':''));
+   rows.push({name:p.name,detail:parts.join('؛ ')+(failed.length?' | '+failed.join(' | '):''),ok:available===checks.length});
   }
-  out.innerHTML=rows.length?rows.map(r=>'<div class="product-row" style="grid-template-columns:1fr"><div><strong>'+escapeHtml(r.name)+'</strong><p style="margin-top:5px">'+escapeHtml(r.detail)+'</p><span class="pill '+(r.ok?'':'off')+'">'+(r.ok?'سالم':'نیازمند بررسی')+'</span></div></div>').join(''):'<div class="empty">محصولی ثبت نشده است.</div>';
-  status('بررسی عکس‌ها تمام شد. هیچ فایلی تغییر نکرد.','ok');
+  out.innerHTML=rows.length?rows.map(r=>'<div class="product-row" style="grid-template-columns:1fr;min-width:0"><div style="min-width:0"><strong>'+escapeHtml(r.name)+'</strong><p style="margin-top:5px;overflow-wrap:anywhere;direction:ltr;text-align:left">'+escapeHtml(r.detail)+'</p><span class="pill '+(r.ok?'':'off')+'">'+(r.ok?'سالم':'نیازمند بررسی')+'</span></div></div>').join(''):'<div class="empty">محصولی ثبت نشده است.</div>';
+  status('بررسی تمام شد؛ هیچ فایلی حذف یا تغییر نکرد.','ok');
  }catch(e){out.innerHTML='<div class="empty">بررسی انجام نشد: '+escapeHtml(e.message||'خطای نامشخص')+'</div>';status('بررسی عکس‌ها ناموفق بود.','error');}
  finally{button.disabled=false;}
 }
