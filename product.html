@@ -28,6 +28,8 @@ if(!window.supabase||!window.SUPABASE_URL||!window.SUPABASE_PUBLISHABLE_KEY)thro
 const db=window.supabase.createClient(window.SUPABASE_URL,window.SUPABASE_PUBLISHABLE_KEY);
 const {data:p,error}=await db.from('products').select('id,name,description,price,colors,product_color_stock(color,stock)').eq('id',id).eq('is_active',true).maybeSingle();
 if(error)throw error;if(!p){root.textContent='این مدل در حال حاضر در دسترس نیست.';return;}
+// ثبت یک بازدید برای این محصول؛ هیچ اطلاعات شخصی ذخیره نمی‌شود.
+db.rpc('increment_product_view',{p_product_id:p.id}).then(({error:viewError})=>{if(viewError)console.warn('Product view counter:',viewError.message);}).catch(error=>console.warn('Product view counter:',error));
 const {data:photos,error:photoError}=await db.from('product_images').select('storage_path,sort_order').eq('product_id',p.id).order('sort_order',{ascending:true});
 if(photoError)throw photoError;
 const {data:videoRow,error:videoError}=await db.from('product_videos').select('storage_path').eq('product_id',p.id).maybeSingle();
