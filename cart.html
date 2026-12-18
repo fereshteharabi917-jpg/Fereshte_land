@@ -38,18 +38,14 @@ function render(){
 const cart=read();
 if(!cart.length){content.innerHTML='<section class="empty"><div class="heart">♡</div><h2>سبد خریدت هنوز خالی است</h2><p>از دسته‌بندی‌ها مدل موردعلاقه‌ات را انتخاب کن.</p><a class="shop" href="index.html#collection">دیدن دسته‌بندی‌ها</a></section>';return;}
 const total=cart.reduce((sum,p)=>sum+(Number(p.price)||0)*(Number(p.qty)||1),0);
-content.innerHTML='<section class="cart-list">'+cart.map(p=>{const k=encodeURIComponent(cartKey(p));return '<article class="cart-item"><img src="'+String(p.image||'').replace(/["<>]/g,'')+'" alt=""><div><h2>'+escapeHtml(p.name)+'</h2>'+(p.color?'<div class="unit">رنگ: '+escapeHtml(p.color)+'</div>':'')+'<div class="unit">'+fmt(Number(p.price)||0)+'</div><div class="unit">موجودی ثبت‌شده: '+new Intl.NumberFormat('fa-IR').format(Number(p.stock)||0)+' عدد</div><div class="qty"><button type="button" data-minus="'+k+'" aria-label="کم کردن">−</button><span>'+Number(p.qty||1)+'</span><button type="button" data-plus="'+k+'" aria-label="زیاد کردن">+</button></div><div class="line-total">'+fmt((Number(p.price)||0)*(Number(p.qty)||1))+'</div></div><button type="button" class="remove" data-remove="'+k+'">حذف</button></article>';}).join('')+'</section><section class="summary"><div class="summary-row"><span>جمع کل کالاها</span><strong>'+fmt(total)+'</strong></div><p class="note">هزینه ارسال و تأیید موجودی هنگام هماهنگی با شما اعلام می‌شود. روش پیام‌رسان دلخواهت را انتخاب کن:</p><div class="field"><label for="customer-name">نام و نام خانوادگی</label><input id="customer-name" maxlength="100" required placeholder="نام گیرنده"></div><div class="field"><label for="customer-phone">شماره تماس</label><input id="customer-phone" inputmode="tel" maxlength="20" required placeholder="مثلاً ۰۹۱۲۱۲۳۴۵۶۷"></div><div class="channels"><button type="button" class="channel whatsapp" id="send-whatsapp">واتساپ</button><button type="button" class="channel bale" id="send-bale">بله</button><button type="button" class="channel eitaa" id="send-eitaa">ایتا</button></div><textarea class="order-message" id="order-message" readonly aria-label="متن سفارش"></textarea><button type="button" class="copy-message" id="copy-message">کپی متن سفارش</button></section>';
-const box=document.getElementById('order-message');
-const copyButton=document.getElementById('copy-message');
-function showMessage(message){box.value=message;box.style.display='block';copyButton.style.display='inline-block';}
-function digits(value){return String(value||'').replace(/[۰-۹]/g,c=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(c)).replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace(/\D/g,'');}
-async function submitOrder(channel,url){
+content.innerHTML='<section class="cart-list">'+cart.map(p=>{const k=encodeURIComponent(cartKey(p));return '<article class="cart-item"><img src="'+String(p.image||'').replace(/["<>]/g,'')+'" alt=""><div><h2>'+escapeHtml(p.name)+'</h2>'+(p.color?'<div class="unit">رنگ: '+escapeHtml(p.color)+'</div>':'')+'<div class="unit">'+fmt(Number(p.price)||0)+'</div><div class="unit">موجودی ثبت‌شده: '+new Intl.NumberFormat('fa-IR').format(Number(p.stock)||0)+' عدد</div><div class="qty"><button type="button" data-minus="'+k+'" aria-label="کم کردن">−</button><span>'+Number(p.qty||1)+'</span><button type="button" data-plus="'+k+'" aria-label="زیاد کردن">+</button></div><div class="line-total">'+fmt((Number(p.price)||0)*(Number(p.qty)||1))+'</div></div><button type="button" class="remove" data-remove="'+k+'">حذف</button></article>';}).join('')+'</section><section class="summary"><div class="summary-row"><span>جمع کل کالاها</span><strong>'+fmt(total)+'</strong></div><p class="note">ابتدا نام و شماره موبایلت را وارد و سفارش را ثبت کن. بعد از دریافت شماره پیگیری، می‌توانی پیام‌رسان دلخواهت را انتخاب کنی.</p><div class="field"><label for="customer-name">نام و نام خانوادگی</label><input id="customer-name" maxlength="100" required placeholder="نام گیرنده"></div><div class="field"><label for="customer-phone">شماره موبایل</label><input id="customer-phone" inputmode="tel" maxlength="20" required placeholder="مثلاً ۰۹۱۲۱۲۳۴۵۶۷"></div><button type="button" class="checkout" id="confirm-order">تأیید اطلاعات و ثبت سفارش</button></section>';
+function digits(value){return String(value||'').replace(/[۰-۹]/g,c=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(c)).replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace(/\\D/g,'');}
+async function submitOrder(){
  const customerName=document.getElementById('customer-name').value.trim();
  const phone=digits(document.getElementById('customer-phone').value);
- if(!customerName||phone.length<10||phone.length>13){alert('لطفاً نام و شماره تماس معتبر را وارد کن.');return;}
+ if(!customerName||phone.length<10||phone.length>13){alert('لطفاً نام و شماره موبایل معتبر را وارد کن.');return;}
  if(!window.supabase||!window.SUPABASE_URL||!window.SUPABASE_PUBLISHABLE_KEY){alert('ثبت سفارش فعلاً در دسترس نیست؛ لطفاً بعداً تلاش کن.');return;}
- const tab=window.open('about:blank','_blank');
- const buttons=Array.from(document.querySelectorAll('.channel'));buttons.forEach(b=>b.disabled=true);
+ const submitButton=document.getElementById('confirm-order');submitButton.disabled=true;submitButton.textContent='در حال ثبت سفارش...';
  try{
   const client=window.supabase.createClient(window.SUPABASE_URL,window.SUPABASE_PUBLISHABLE_KEY);
   const items=cart.map(p=>({product_id:p.id,name:String(p.name||''),color:String(p.color||''),qty:Number(p.qty)||1,price:Number(p.price)||0,line_total:(Number(p.price)||0)*(Number(p.qty)||1)}));
@@ -58,28 +54,23 @@ async function submitOrder(channel,url){
   if(stockError)throw stockError;
   for(const item of items){const live=(liveStocks||[]).find(row=>row.product_id===item.product_id&&row.color===(item.color||'بدون رنگ'));if(!live||Number(live.stock)<item.qty)throw new Error('موجودی رنگ «'+(item.color||'بدون رنگ')+'» برای «'+item.name+'» کافی نیست. لطفاً سبد خرید را به‌روزرسانی کن.');}
   const bytes=new Uint8Array(16);crypto.getRandomValues(bytes);bytes[6]=(bytes[6]&15)|64;bytes[8]=(bytes[8]&63)|128;const hex=Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');const orderId=hex.slice(0,8)+'-'+hex.slice(8,12)+'-'+hex.slice(12,16)+'-'+hex.slice(16,20)+'-'+hex.slice(20);
-  const {error}=await client.from('orders').insert({id:orderId,customer_name:customerName,phone:phone,items:items,total:total,status:'new',channel:channel});
+  const {error}=await client.from('orders').insert({id:orderId,customer_name:customerName,phone:phone,items:items,total:total,status:'new',channel:'انتخاب نشده'});
   if(error)throw error;
   const code=orderId.split('-').join('').substring(0,12);
-  const lines=items.map((p,i)=>(i+1)+') '+p.name+(p.color?' | رنگ: '+p.color:'')+' | تعداد: '+p.qty+' | '+fmt(p.line_total)).join('\n');
-  const message='سلام فرشته‌لند، سفارش من با کد '+code+' ثبت شد.\nنام: '+customerName+'\nشماره تماس: '+phone+'\n\n'+lines+'\n\nجمع کل کالاها: '+fmt(total)+'\nلطفاً موجودی و هزینه ارسال را تأیید کنید.';
-  showMessage(message);
-  try{await navigator.clipboard.writeText(message);copyButton.textContent='متن سفارش کپی شد';}catch(e){box.focus();box.select();copyButton.textContent='متن را کپی کن';}
-  if(channel==='واتساپ'){const wa='https://wa.me/989023496805?text='+encodeURIComponent(message);if(tab)tab.location.href=wa;else window.location.href=wa;}
-  else {if(tab)tab.location.href=url;else window.location.href=url;}
+  const lines=items.map((p,i)=>(i+1)+') '+p.name+(p.color?' | رنگ: '+p.color:'')+' | تعداد: '+p.qty+' | '+fmt(p.line_total)).join('\\n');
+  const message='سلام فرشته‌لند، سفارش من با کد '+code+' ثبت شد.\\nنام: '+customerName+'\\nشماره تماس: '+phone+'\\n\\n'+lines+'\\n\\nجمع کل کالاها: '+fmt(total)+'\\nلطفاً موجودی و هزینه ارسال را تأیید کنید.';
   save([]);
-  content.innerHTML='<section class="empty"><div class="heart">✓</div><h2>سفارش شما با موفقیت ثبت شد</h2><p>شماره سفارش شما:</p><div id="confirmed-order-code" style="direction:ltr;display:inline-block;background:#f7efeb;border:1px dashed #b8787b;border-radius:14px;padding:12px 22px;margin:8px 0 14px;font-size:1.35rem;font-weight:900;letter-spacing:1px;color:#965d63">'+code.toUpperCase()+'</div><p><button type="button" class="shop" id="copy-order-code">کپی شماره سفارش</button></p><p style="margin-top:14px">برای پیگیری، فقط شماره موبایلی را که هنگام ثبت سفارش وارد کردی بنویس؛ کد سفارش از قبل وارد شده است.</p><a class="shop" href="track-order.html?orderCode='+encodeURIComponent(code)+'">پیگیری سفارش</a><p style="margin-top:16px">متن سفارش برای هماهنگی در پیام‌رسان آماده شده است.</p><p><a href="index.html#collection">بازگشت به فروشگاه</a></p></section>';
-  document.getElementById('copy-order-code').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(code.toUpperCase());document.getElementById('copy-order-code').textContent='شماره سفارش کپی شد ✓';}catch(e){const temp=document.createElement('textarea');temp.value=code.toUpperCase();document.body.appendChild(temp);temp.select();document.execCommand('copy');temp.remove();document.getElementById('copy-order-code').textContent='شماره سفارش کپی شد ✓';}});
- }catch(err){if(tab)tab.close();alert('ثبت سفارش انجام نشد: '+(err.message||'خطای نامشخص')+'\nلطفاً دوباره تلاش کن.');}
- finally{buttons.forEach(b=>b.disabled=false);}
+  content.innerHTML='<section class="empty"><div class="heart">✓</div><h2>سفارش شما با موفقیت ثبت شد</h2><p>شماره پیگیری سفارش شما:</p><div id="confirmed-order-code" style="direction:ltr;display:inline-block;background:#f7efeb;border:1px dashed #b8787b;border-radius:14px;padding:12px 22px;margin:8px 0 14px;font-size:1.35rem;font-weight:900;letter-spacing:1px;color:#965d63">'+code.toUpperCase()+'</div><p><button type="button" class="shop" id="copy-order-code">کپی شماره پیگیری</button></p><p style="margin-top:14px">برای پیگیری سفارش، شماره موبایلی را که ثبت کردی وارد کن.</p><a class="shop" href="track-order.html?orderCode='+encodeURIComponent(code)+'">پیگیری سفارش</a><div style="margin-top:25px"><h3 style="margin-bottom:5px">انتخاب روش هماهنگی سفارش</h3><p>اپلیکیشن دلخواهت را انتخاب کن:</p><div class="channels"><button type="button" class="channel bale" id="choose-bale">بله</button><button type="button" class="channel eitaa" id="choose-eitaa">ایتا</button><button type="button" class="channel whatsapp" id="choose-whatsapp">واتساپ</button></div><textarea class="order-message" id="order-message" readonly aria-label="متن سفارش"></textarea><button type="button" class="copy-message" id="copy-message">کپی متن سفارش</button></div><p style="margin-top:18px"><a href="index.html#collection">بازگشت به فروشگاه</a></p></section>';
+  document.getElementById('copy-order-code').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(code.toUpperCase());}catch(e){const t=document.createElement('textarea');t.value=code.toUpperCase();document.body.appendChild(t);t.select();document.execCommand('copy');t.remove();}document.getElementById('copy-order-code').textContent='شماره پیگیری کپی شد ✓';});
+  const box=document.getElementById('order-message'),copy=document.getElementById('copy-message');
+  function chooseApp(app,url){box.value=message;box.style.display='block';copy.style.display='inline-block';const win=window.open(url,'_blank');if(!win)alert('متن سفارش نمایش داده شد؛ آن را کپی کن و در اپلیکیشن انتخابی بفرست.');}
+  document.getElementById('choose-bale').addEventListener('click',()=>chooseApp('بله','https://ble.ir/freshte_land'));
+  document.getElementById('choose-eitaa').addEventListener('click',()=>chooseApp('ایتا','https://eitaa.com/fereshte_land'));
+  document.getElementById('choose-whatsapp').addEventListener('click',()=>chooseApp('واتساپ','https://wa.me/989023496805?text='+encodeURIComponent(message)));
+  copy.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(message);copy.textContent='متن سفارش کپی شد ✓';}catch(e){box.focus();box.select();document.execCommand('copy');copy.textContent='متن را کپی کن';}});
+ }catch(err){alert('ثبت سفارش انجام نشد: '+(err.message||'خطای نامشخص')+'\\nلطفاً دوباره تلاش کن.');submitButton.disabled=false;submitButton.textContent='تأیید اطلاعات و ثبت سفارش';}
 }
-document.getElementById('send-whatsapp').addEventListener('click',()=>submitOrder('واتساپ',''));
-document.getElementById('send-bale').addEventListener('click',()=>submitOrder('بله','https://ble.ir/freshte_land'));
-document.getElementById('send-eitaa').addEventListener('click',()=>submitOrder('ایتا','https://eitaa.com/fereshte_land'));
-copyButton.addEventListener('click',async()=>{
-  try{await navigator.clipboard.writeText(box.value);copyButton.textContent='کپی شد';}
-  catch(e){box.focus();box.select();document.execCommand('copy');copyButton.textContent='متن را انتخاب و کپی کن';}
-});
+document.getElementById('confirm-order').addEventListener('click',submitOrder);
 }
 function escapeHtml(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 content.addEventListener('click',e=>{
