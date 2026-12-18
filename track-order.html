@@ -36,6 +36,8 @@ main{padding:42px 0 70px}.heading{text-align:center;margin-bottom:24px}.heading 
 <script>
 (function(){
 const form=document.getElementById('trackForm'),button=document.getElementById('trackButton'),message=document.getElementById('message'),result=document.getElementById('result');
+const orderCodeFromLink=new URLSearchParams(location.search).get('orderCode');
+if(orderCodeFromLink)document.getElementById('orderCode').value=orderCodeFromLink.trim().slice(0,12);
 const statusNames={new:'ثبت‌شده و در انتظار بررسی',confirmed:'تأییدشده',preparing:'در حال آماده‌سازی',sent:'ارسال‌شده',completed:'تکمیل‌شده',cancelled:'لغوشده'};
 const digits=value=>String(value||'').replace(/[۰-۹]/g,c=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(c)).replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace(/\D/g,'');
 const safe=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
