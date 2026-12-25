@@ -30,9 +30,6 @@ footer{text-align:center;background:#473a37;color:#f7ece6;padding:20px;font-size
 (function(){
 const KEY='fereshteLandCartV1';
 const content=document.getElementById('content');
-/* TEMPORARY ENAMAD REVIEW MODE: preserve cart data and code, but suspend online checkout. */
-content.innerHTML='<section class="empty"><div class="heart">♡</div><h2>ویترین فرشته‌لند</h2><p>ثبت سفارش آنلاین موقتاً غیرفعال است. برای راهنمایی و ثبت درخواست، از بخش تماس با ما در صفحه اصلی با ما در ارتباط باش.</p><a class="shop" href="index.html#contact">تماس با فرشته‌لند</a></section>';
-return;
 
 const fmt=n=>new Intl.NumberFormat('fa-IR').format(n||0)+' تومان';
 const read=()=>{try{return JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){return []}};
